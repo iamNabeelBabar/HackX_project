@@ -43,11 +43,48 @@ body {
   from { opacity: 0; }
 }
 
+.next-button {
+  background: linear-gradient(110deg, #18181b, #09090b 52%, #490e23 78%, #be123c) left center / 140% 100%;
+  box-shadow: 0 2px 5px #18181b20;
+}
+
+.next-button:disabled {
+  background: #f1f1f3;
+  color: #62626c;
+  box-shadow: none;
+}
+
+.next-button:disabled > span {
+  background: #dedee3;
+}
+
+@media (hover: hover) {
+  .next-button:enabled:hover {
+    background-position: right center;
+    box-shadow: 0 5px 14px -5px #88133766;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .next-button {
+    transition: background-position 350ms ease, box-shadow 250ms ease, transform 150ms ease;
+  }
+
+  .next-button:enabled:active {
+    transform: scale(0.99);
+  }
+}
 @keyframes lift-title {
-  from { transform: translateY(136px); }
+  from { transform: translateY(128px); }
 }
 
 @keyframes reveal-options {
   from { visibility: hidden; opacity: 0; transform: translateY(10px); }
   1% { visibility: visible; }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .next-button:enabled:hover > span {
+    transform: translateX(3px);
+  }
 }
