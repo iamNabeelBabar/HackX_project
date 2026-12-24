@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     )
     database_url: str = Field(min_length=1, repr=False)
     session_secret: str = Field(min_length=32, repr=False)
+    openai_api_key: str = Field(default="", repr=False)
     google_client_id: str = ""
     google_client_secret: str = Field(default="", repr=False)
     resend_api_key: str = Field(default="", repr=False)

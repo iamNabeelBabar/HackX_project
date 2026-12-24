@@ -1,11 +1,11 @@
-from fastapi import APIRouter, BackgroundTasks, HTTPException
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from sqlalchemy import select
 
-from app.core.config import settings
+from app.core.config import limiter, settings
 from app.models import Organization
 from app.routers.dependencies import DB, Current
-from app.schemas import Application
-from app.services import mail
+from app.schemas import Application, Suggestion, SuggestionInput
+from app.services import mail, purpose
 from app.services import organizations as service
 
 router = APIRouter(tags=["Accounts"])
@@ -59,3 +59,13 @@ def dashboard(user: Current, db: DB):
     if not item:
         raise HTTPException(403, "An approved organization is required.")
     return service.serialize(item)
+
+
+@router.post("/organization/suggest-purpose", response_model=Suggestion)
+@limiter.limit("5/minute")
+async def suggest_purpose(
+    request: Request, data: SuggestionInput, user: Current, db: DB
+):
+    # Release the authentication read transaction before waiting on OpenAI.
+    db.rollback()
+    return await purpose.suggest(data.organization_description, data.type_label)

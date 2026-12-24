@@ -17,16 +17,17 @@
 .admin .link:hover {text-decoration:underline}
 .admin h2 {font-size:18px; font-weight:650; letter-spacing:-.025em}
 .admin h3 {font-size:16px;font-weight:650;letter-spacing:-.015em}
-.admin aside {position:fixed; inset:0 auto 0 0; width:var(--rail); background:#111829; color:#d5dbea; z-index:30; overflow-y:auto}
+.admin aside {position:fixed; inset:0 auto 0 0; width:var(--rail); background:var(--surface); color:var(--muted); border-right:1px solid var(--line); box-shadow:3px 0 14px #1018290a; z-index:30; overflow-y:auto}
 .admin nav {display:flex; flex-direction:column; gap:4px; padding:0 13px 16px; min-height:100%}
-.admin nav button,.admin .brand,.admin .role {display:flex; align-items:center; gap:11px; padding:0 12px}
-.admin .brand {height:70px; color:white; font-weight:700; font-size:20px; letter-spacing:-.04em}
-.admin .role {margin:5px 0 14px; height:36px; color:#ffb38a; font-weight:600; font-size:13px}
+.admin nav button,.admin .brand {display:flex; align-items:center; gap:11px; padding:0 12px}
+.admin .brand {white-space:nowrap;gap:8px; color:var(--ink); font-weight:700; font-size:17px; letter-spacing:-.04em}
 .admin nav button {width:100%;font-weight:500;font-size:13px;text-align:left;min-height:43px;border-radius:9px}
 .admin nav svg {width:18px; height:18px; flex-shrink:0}
-.admin nav button:hover {background:#233049}
+.admin nav button:hover {background:color-mix(in srgb,var(--line) 40%,var(--surface));color:var(--ink)}
 .admin nav button[aria-current] {color:white; background:#c9480b}
-.admin .divider {height:1px;background:#2b3345;margin:10px 6px}
+.admin.night aside {box-shadow:4px 0 16px #0003}
+.admin.night nav button[aria-current] {color:#ffb184;background:#483029}
+.admin .divider {height:1px;background:var(--line);margin:10px 6px}
 .admin header {height:70px; background:var(--surface);border-color:var(--line)}
 .admin .icon {display:grid;place-items:center;width:36px;height:36px;flex-shrink:0;border-radius:9px}
 .admin .icon:hover,.admin .popup button:hover {background:var(--bg)}
@@ -56,7 +57,7 @@
   .admin .workspace {margin-left:var(--rail)}
   .admin.compact {--rail:72px}
   .admin.compact nav span {display:none}
-  .admin.compact nav :is(button,.brand,.role) {justify-content:center;padding:0}
+  .admin.compact nav :is(button,.brand) {justify-content:center;padding:0}
 }
 @media(max-width:639px) {
   .admin .searchbox {display:none}
@@ -76,6 +77,8 @@
 
 body:has(nextjs-portal) .admin nav {padding-bottom:60px}
 
+.admin nav :is(.toggle,.close-nav) {width:40px;flex:none;justify-content:center;padding:0}
+.admin .brand {padding:0}
 .admin nav .toggle {display:none}
 .admin main h1 {font-size:clamp(23px,2vw,31px);line-height:1.2;letter-spacing:-.03em;font-weight:600}
 .admin main>div:first-child p {font-size:14px}
@@ -112,13 +115,13 @@ body:has(nextjs-portal) .admin nav {padding-bottom:60px}
  .admin .hero-grid {grid-template-columns:2.07fr 1fr}
 }
 @media(min-width:1024px){
- .admin nav .toggle {display:flex;height:58px}
+ .admin nav .toggle {display:flex}
+ .admin nav .close-nav {display:none}
  .admin.compact {--rail:68px}
  .admin.compact nav {gap:7px}
- .admin.compact nav :is(.brand,.role,.divider,.extra,button[title=Logout]) {display:none}
+ .admin.compact nav :is(.brand,.divider,.extra,button[title=Logout]) {display:none}
  .admin.compact nav button {min-height:43px;border-radius:12px}
  .admin.compact nav svg {width:21px;height:21px}
- .admin.compact nav button[aria-current] {background:#fa6800}
  .admin header {height:58px;font-size:15px;gap:12px}
  .admin header .icon svg {width:20px;height:20px}
  .admin .searchbox {font-size:14px;padding:7px 10px}

@@ -7,7 +7,7 @@ import type { Registration } from "../organization/workflow";
 
 type User={id:number;name:string;email:string;kind:string;method:string;created:string;last_login:string};
 export type Overview={
-  total:number;individuals:number;size:number;
+  total:number;matched:number;individuals:number;size:number;
   counts:Record<string,number>;
   users:User[];
   requests:(Registration & {owner:string;email:string})[];

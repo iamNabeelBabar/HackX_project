@@ -8,6 +8,8 @@ Open [registration](http://localhost:3000/organization/sign-up) in one browser p
 
 Users, sign-in history and organization approvals come from the API. Unrelated charts, health, reports and AI metrics remain samples. Old browser-only demo records are not migrated.
 
+Approved applicants can open the [organization dashboard](http://localhost:3000/organization/dashboard). The onboarding editor saves one draft per registration in session storage for the current tab. Closing the tab clears the draft. Uploads, publishing and live chatbot activity are unavailable.
+
 ## Getting Started
 
 First, run the development server:

@@ -2,6 +2,7 @@
 
 
 import { sessionChanged } from "../session";
+import Loading from "../loading";
 import GoogleIcon from "../google-icon";
 import Logo from "@/app/logo";
 import Link from "next/link";
@@ -15,7 +16,7 @@ const primary = "h-[clamp(34px,5.5dvh,40px)] w-full cursor-pointer rounded-lg bg
 const artwork = "bg-black bg-[url('/ribbon.png')] bg-cover bg-left";
 
 export default function AuthForm({ signUp }: { signUp: boolean }) {
-  return <Suspense fallback={<p>Loading…</p>}><Form signUp={signUp}/></Suspense>;
+  return <Suspense fallback={<Loading/>}><Form signUp={signUp}/></Suspense>;
 }
 
 function Form({signUp}:{signUp:boolean}) {

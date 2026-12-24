@@ -9,7 +9,7 @@ from app.utils.security import is_admin
 size = 20
 
 
-def overview(db: Session, status: str, page: int, users_page: int):
+def overview(db: Session, status: str, page: int, users_page: int, search: str = ""):
     counts = dict(
         db.execute(
             select(Organization.status, func.count()).group_by(Organization.status)
@@ -17,10 +17,27 @@ def overview(db: Session, status: str, page: int, users_page: int):
     )
     kinds = dict(db.execute(select(User.kind, func.count()).group_by(User.kind)).all())
     users = directory(db, users_page)
+    filters = [Organization.status == status]
+    if term := search.strip():
+        filters.append(
+            or_(
+                Organization.fields["organization_name"]
+                .as_string()
+                .icontains(term, autoescape=True),
+                Organization.fields["official_email"]
+                .as_string()
+                .icontains(term, autoescape=True),
+            )
+        )
+    matched = (
+        db.scalar(select(func.count(Organization.id)).where(*filters))
+        if term
+        else counts.get(status, 0)
+    )
     items = db.execute(
         select(Organization, User.name, User.email)
         .join(User, Organization.user_id == User.id)
-        .where(Organization.status == status)
+        .where(*filters)
         .order_by(Organization.submitted.desc(), Organization.id.desc())
         .offset((page - 1) * size)
         .limit(size)
@@ -29,6 +46,7 @@ def overview(db: Session, status: str, page: int, users_page: int):
         "total": sum(kinds.values()),
         "individuals": kinds.get("individual", 0),
         "counts": counts,
+        "matched": matched,
         "size": size,
         "users": users["users"],
         "requests": [

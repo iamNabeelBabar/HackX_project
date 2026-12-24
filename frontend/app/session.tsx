@@ -3,7 +3,8 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ChevronDown, LogOut, LoaderCircle } from "lucide-react";
+import { ArrowLeft, ChevronDown, LogOut } from "lucide-react";
+import Loading from "./loading";
 import { api, ApiError, message } from "./api-client";
 
 type Profile = {email:string;name:string;path:string;admin:boolean;kind:string;session_seconds:number};
@@ -85,12 +86,13 @@ export function SessionProvider({children}:{children:ReactNode}) {
 }
 
 export function Access({error}:{error?:string}) {
+  if(!error)return <Loading/>;
   return <div className="grid min-h-[60dvh] place-items-center p-5 font-sans text-zinc-900">
     <section className="max-w-md rounded-2xl border border-zinc-200 bg-white p-6 text-center text-sm shadow-sm">
-      {error?<><p role="alert">{error}</p><div className="mt-5 flex justify-center gap-5">
+      <p role="alert">{error}</p><div className="mt-5 flex justify-center gap-5">
         <Link href="/" className="underline">Back home</Link>
         <button className="cursor-pointer font-semibold text-orange-800" onClick={()=>location.reload()}>Try again</button>
-      </div></>:<p className="flex items-center gap-2" role="status"><LoaderCircle size={16} className="animate-spin"/>Loading account…</p>}
+      </div>
     </section>
   </div>;
 }
@@ -113,7 +115,7 @@ export function ProfileMenu(){
     if(e.key==="Escape" && ref.current){ref.current.open=false;ref.current.querySelector("summary")?.focus();}
   }}>
     <summary aria-label="Account menu" className="flex cursor-pointer list-none items-center gap-2 rounded-full border border-zinc-200 bg-white py-1 pr-2.5 pl-1 shadow-sm">
-      <span className="grid size-8 place-items-center rounded-full bg-orange-100 font-semibold text-orange-900">{user.name.slice(0,1).toUpperCase()}</span>
+      <span className="grid size-8 place-items-center rounded-full bg-orange-100 font-semibold text-orange-900">{user.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join("").toUpperCase()}</span>
       <span className="hidden max-w-36 truncate sm:block">{user.name}</span><ChevronDown size={15}/>
     </summary>
     <div className="absolute right-0 mt-2 w-64 max-w-[88vw] rounded-2xl border border-zinc-200 bg-white p-2 text-left whitespace-normal shadow-lg">

@@ -20,8 +20,9 @@ def overview(
     status: Literal["pending", "approved", "rejected"] = "pending",
     page: Page = 1,
     users_page: Page = 1,
+    search: Annotated[str, Query(max_length=254)] = "",
 ):
-    return directory.overview(db, status, page, users_page)
+    return directory.overview(db, status, page, users_page, search)
 
 
 @router.get("/users")

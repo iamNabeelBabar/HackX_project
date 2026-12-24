@@ -1,0 +1,57 @@
+.admin:has(#approvals):not(.night) {background:#f6f8fb}
+.admin #approvals {padding:0 0 12px;container-type:inline-size;overflow:hidden}
+.request-tools,.request-filters,.request-tools label,.request-name,.decision {display:flex;align-items:center}
+.request-tools {justify-content:space-between;padding:18px 20px 10px;gap:14px;flex-wrap:wrap}
+.request-tools label {width:min(100%,270px);gap:8px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:13px;box-shadow:0 1px 3px #1018290a}
+.request-tools label:focus-within {outline:2px solid #4872da}
+.request-tools input {outline:none!important;min-width:0;flex:1;color:var(--ink)}
+.request-filters {padding:0 10px;gap:6px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.request-filters button {padding:12px 14px;border-bottom:2px solid transparent;text-transform:capitalize;color:var(--muted);font-size:13px;font-weight:550}
+.request-filters span {display:inline-block;margin-left:7px;background:color-mix(in srgb,currentColor 9%,transparent);padding:1px 7px;border-radius:5px}
+.request-filters button[aria-pressed=true] {color:var(--link);border-color:currentColor}
+#approvals table {width:100%;font-size:13px;text-align:left}
+#approvals th {background:color-mix(in srgb,var(--line) 40%,var(--surface));font-weight:600;color:var(--muted);padding:10px 12px}
+#approvals td {padding:14px 12px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#approvals :is(th,td):first-child {padding-left:20px;width:29%}
+#approvals td:nth-child(2) {width:17%}
+#approvals td:nth-child(4),#approvals .outline-btn {white-space:nowrap}
+#approvals .outline-btn {font-size:12px;padding:8px 12px}
+#approvals .mt-4 {padding:0 18px}
+.request-name {gap:11px;flex:1;min-width:0}
+.request-name>span {display:grid;place-items:center;width:38px;height:38px;flex:none;color:var(--link);background:color-mix(in srgb,#f97316 13%,var(--surface));border-radius:10px}
+.request-name strong {font-size:14px;font-weight:620}
+.request-name p {font-size:12px;margin-top:3px}
+.decision {display:inline-flex;gap:6px;text-transform:capitalize;font-weight:600;font-size:12px;border-radius:20px;padding:4px 10px;background:#fff1cc;color:#884407}
+.decision::before {content:"";width:7px;height:7px;background:currentColor;border-radius:50%}
+.decision.approved {background:#dcfce7;color:#126533}
+.decision.rejected {background:#ffe4e6;color:#a61b36}
+body:has(.request-drawer[open]) {overflow:hidden}
+.admin .request-drawer {margin:0 0 0 auto;width:min(100%,540px);max-width:100%;height:100dvh;max-height:100dvh;padding:20px clamp(16px,3vw,28px);background:var(--surface);color:var(--ink);overflow:auto}
+.request-drawer[open] {display:flex;flex-direction:column}
+.request-drawer::backdrop {background:#1118275c}
+.request-drawer :is(div,dl,button,footer) {border-color:var(--line)}
+.request-drawer .request-name {flex-basis:240px;align-items:start}
+.request-drawer .request-name>span {width:52px;height:52px}
+.request-drawer .request-name strong {font-size:17px}
+.request-drawer .request-name p {font-size:13px}
+.request-drawer dt {color:var(--muted)}
+.request-drawer dl>div:nth-child(5) {border-top:1px solid var(--line);padding-top:20px}
+.request-drawer footer {margin-top:auto;padding-top:32px;text-align:right}
+.request-drawer footer::before {content:"";display:block;margin-bottom:16px;border-top:1px solid var(--line)}
+@container (max-width:880px) {
+ #approvals thead {display:none}
+ #approvals :is(table,tbody,tr) {display:block}
+ #approvals tr {padding:10px 16px;border-bottom:1px solid var(--line)}
+ #approvals tr td:nth-child(n) {display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:6px 0;border:none;text-align:right}
+ #approvals .request-name {text-align:left}
+ #approvals td[data-label]::before {content:attr(data-label);color:var(--muted)}
+ #approvals .outline-btn {width:100%}
+}
+@container (max-width:510px) {
+ .request-tools {padding:14px}
+ .request-tools label {width:100%}
+ .request-filters {justify-content:space-around;padding:0;gap:0}
+ .request-filters button {font-size:12px;padding:10px 2px}
+ .request-filters span {padding:1px 4px;margin-left:3px}
+}
+

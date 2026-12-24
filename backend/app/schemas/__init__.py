@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import (
     BaseModel,
@@ -43,15 +43,44 @@ class Signup(Reset):
     accepted: Literal[True]
 
 
+Description = Annotated[str, Field(min_length=30, max_length=1500)]
+Purpose = Annotated[str, Field(min_length=20, max_length=1000)]
+
+
+class SuggestionInput(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    organization_description: Description
+    organization_type: str | None = None
+    other_organization_type: str | None = Field(default=None, max_length=150)
+
+    @field_validator("organization_type")
+    @classmethod
+    def valid_type(cls, value):
+        if value is not None and value not in options["types"]:
+            raise ValueError("Choose a valid organization type")
+        return value
+
+    @property
+    def type_label(self) -> str | None:
+        if self.organization_type == "other":
+            return self.other_organization_type
+        return options["types"].get(self.organization_type)
+
+
+class Suggestion(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    purpose: Purpose
+
+
 class Application(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     organization_name: str = Field(min_length=2, max_length=150)
     organization_type: str
     other_organization_type: str | None = Field(default=None, max_length=150)
-    organization_description: str = Field(min_length=30, max_length=1500)
+    organization_description: Description
     country: str
     organization_size: str
-    chatbot_purpose: str = Field(min_length=20, max_length=1000)
+    chatbot_purpose: Purpose
     official_email: EmailStr
 
     @model_validator(mode="after")

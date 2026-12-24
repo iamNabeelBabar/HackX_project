@@ -28,5 +28,6 @@ export function useResource<T>(route: string, interval = 0, shouldPoll?: (value:
     return ()=>{active=false;window.clearTimeout(timer);};
   },[route,interval,version,shouldPoll]);
   return {data:result?.route===route?result.data:undefined,error:result?.route===route?result.error:undefined,
+    previous:result?.route!==route?result?.data:undefined,
     checking,refresh:()=>{setChecking(true);reload(v=>v+1);}};
 }

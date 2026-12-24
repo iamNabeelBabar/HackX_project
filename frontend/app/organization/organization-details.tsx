@@ -1,13 +1,21 @@
-﻿import options from "./options.json";
+import options from "./options.json";
 import type { Fields, Options } from "./workflow";
 
 const { types, countries, sizes }: Record<string, Options> = options;
 
+export function organizationType(fields: Fields) {
+  return fields.organization_type === "other" ? fields.other_organization_type : types[fields.organization_type];
+}
+
+export function countryName(code:string) {
+  return countries[code] ?? code;
+}
+
 export default function OrganizationDetails({ fields }: { fields: Fields }) {
   const details = [
     ["Official email", fields.official_email],
-    ["Organization type", fields.organization_type === "other" ? fields.other_organization_type : types[fields.organization_type]],
-    ["Country", countries[fields.country]],
+    ["Organization type", organizationType(fields)],
+    ["Country", countryName(fields.country)],
     ["Organization size", sizes[fields.organization_size]],
     ["Organization description", fields.organization_description],
     ["Chatbot purpose", fields.chatbot_purpose],

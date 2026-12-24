@@ -4,11 +4,11 @@ import { AccountBar, sessionChanged } from "../session";
 import { Access, useResource } from "../account";
 import Logo from "@/app/logo";
 
-import { Check, Clock4, LockKeyhole } from "lucide-react";
+import { ArrowRight, Check, Clock4, LockKeyhole } from "lucide-react";
 import Link from "next/link";
 import RegistrationForm from "./registration";
 import options from "./options.json";
-import type { Fields, Registration } from "./workflow";
+import type { Registration } from "./workflow";
 
 const steps = [
   { label: "Submitted", Icon: Check, style: "bg-green-100 text-green-700" },
@@ -18,18 +18,6 @@ const steps = [
 
 const action = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 font-bold tracking-tight transition-colors sm:basis-0 sm:text-base";
 
-function suggest(fields: Fields) {
-  const description = fields.organization_description;
-  const goal = /school|student|course|education|university/i.test(description)
-    ? "help students explore courses, check admission requirements and find application deadlines"
-    : /shop|retail|store|product|commerce/i.test(description)
-      ? "help shoppers compare products, track orders and request returns"
-      : /clinic|health|patient|dental/i.test(description)
-        ? "help patients find clinic hours, book appointments and contact the care team"
-        : "answer common questions about services and direct visitors to the right team";
-  return "Use the chatbot to " + goal + " at " + fields.organization_name.trim() + ".";
-}
-
 type RegistrationState={email:string;kind:string;request:Registration|null};
 const awaitingReview=(state:RegistrationState)=>state.request?.status==="pending";
 
@@ -38,13 +26,21 @@ export default function RegistrationFlow() {
   if(!data)return <Access error={error}/>;
   const current=data.request;
   if (current?.status==="approved") return (
-    <section className="w-full max-w-lg rounded-3xl bg-white p-8 text-center shadow-lg wrap-anywhere">
-      <div className="mb-5"><AccountBar href="/account-type" label="Back to account types"/></div>
-      <Check className="mx-auto mb-4 size-12 rounded-full bg-green-100 p-2 text-green-800" />
-      <h1 role="status" className="text-2xl font-bold">Registration approved</h1>
-      <p className="my-5">{current.organization_name} can now access the dashboard.</p>
-      <Link className={action + " bg-zinc-950 px-5 text-white"} href="/organization/dashboard">Go to dashboard</Link>
-    </section>
+    <>
+      <div className="absolute inset-x-4 top-5 sm:inset-x-10 sm:top-7 [&_nav>a]:border-0 [&_nav>a]:bg-transparent [&_nav>a]:px-0 [&_nav>a]:shadow-none [&_summary]:border-0 [&_summary]:bg-transparent [&_summary]:shadow-none">
+        <AccountBar href="/account-type" label="Back to account types"/>
+      </div>
+      <section aria-labelledby="approved-title" className="w-full max-w-[550px] rounded-3xl border border-[#eaded6] bg-white px-5 py-8 text-center text-slate-950 shadow-[0_12px_28px_-12px_#773b1926] sm:p-10">
+        <div aria-hidden="true" className="relative mx-auto mb-6 grid size-20 place-items-center rounded-full bg-emerald-50 text-emerald-600 sm:size-24">
+          <Check strokeWidth={3.5} className="size-[72%] rounded-full bg-emerald-100 p-3"/>
+          <span className="absolute -right-4 -top-1 text-2xl">✦</span><span className="absolute -left-5 bottom-3">✦</span>
+          <span className="absolute -left-2 top-2 text-amber-500">✦</span><span className="absolute -right-6 bottom-5 text-amber-500">✦</span>
+        </div>
+        <h1 id="approved-title" className="text-2xl font-extrabold tracking-tight sm:text-[28px]">Registration approved</h1>
+        <p className="mt-4 leading-relaxed text-slate-800 wrap-anywhere"><strong>{current.organization_name}</strong> is ready.<br/>Open your dashboard to create your first chatbot.</p>
+        <Link className={action+" mt-7 w-full bg-[#c43d04] py-3.5 text-white shadow-lg shadow-orange-800/10 hover:bg-orange-800"} href="/organization/dashboard">Go to dashboard <ArrowRight size={20}/></Link>
+      </section>
+    </>
   );
 
   if (current?.status==="pending") {
@@ -85,7 +81,6 @@ export default function RegistrationFlow() {
     <RegistrationForm
       state={{ ...options, request: current, email: data.email, notifications: true, bots: [] }}
       converting={data.kind==="individual"}
-      suggestPurpose={suggest}
       onSave={()=>{sessionChanged();window.location.replace("/organization");}}
     />
   );

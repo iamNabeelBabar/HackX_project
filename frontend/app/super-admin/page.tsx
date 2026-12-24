@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Bell, Sun, Moon, Search, LogOut, Menu, PanelLeft, ChevronRight, ChevronDown, X, Settings, Zap, ArrowUpRight, ShieldCheck } from "lucide-react";
+import { Bell, Sun, Moon, Search, LogOut, PanelLeftOpen, PanelLeftClose, ChevronRight, ChevronDown, X, Settings, Zap, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import Logo from "@/app/logo";
 import { api, message } from "../api-client";
 import { signOut } from "../session";
 import { Access, useResource } from "../account";
 import { Users, Pages, type Overview } from "./users";
-import OrganizationDetails from "@/app/organization/organization-details";
+import { Requests, RequestDrawer } from "./requests";
 import { actions, navigation, reports, activity } from "./data";
 import { Analytics } from "./charts";
 import "./dashboard.css";
@@ -53,8 +53,15 @@ export default function SuperAdmin() {
   useEffect(() => {
     if (menu === "search") search.current?.focus();
   }, [menu]);
-  const {data,error,refresh}=useResource<Overview>("admin/overview?status="+status+"&page="+page,15000);
-  const queue=(data?.requests??[]).map(item=>({
+  const [orgSearch,setOrgSearch]=useState("");
+  const [term,setTerm]=useState("");
+  useEffect(()=>{
+    const timer=setTimeout(()=>{setTerm(orgSearch.trim());setPage(1);},250);
+    return ()=>clearTimeout(timer);
+  },[orgSearch]);
+  const {data:current,previous,error,refresh}=useResource<Overview>("admin/overview?status="+status+"&page="+page+"&search="+encodeURIComponent(term),15000);
+  const data=current??previous;
+  const queue=(current?.requests??[]).map(item=>({
     id:item.request_id,name:item.organization_name,subtitle:item.official_email,
     fields:{...item,other_organization_type:item.other_organization_type??""},
   }));
@@ -107,7 +114,7 @@ export default function SuperAdmin() {
     if(index!==active)window.history.pushState(null,"",index?"#"+encodeURIComponent(navigation[index].label):location.pathname);
     setActive(index); setMenu(""); setMobile(false); setQuery("");
     const {target,label} = navigation[index];
-    if (index === 2 && status!=="pending") {destination.current="approvals";setStatus("pending");setPage(1);}
+    if (index === 2) {setOrgSearch("");setTerm("");setStatus("pending");setPage(1);}
     if (target) requestAnimationFrame(()=>{
       if(["assistants","resources"].includes(target))document.getElementById(target)?.scrollIntoView();
       else window.scrollTo(0,0);
@@ -133,9 +140,11 @@ export default function SuperAdmin() {
   const view=navigation[active].target;
   const overview=!["users","approvals","reports","activity"].includes(view??"");
   const nav = <nav aria-label="Super Admin">
-    <button className="desktop toggle" aria-label={collapsed?"Expand sidebar":"Collapse sidebar"} aria-expanded={!collapsed} onClick={()=>setCollapsed(!collapsed)}><PanelLeft/></button>
-    <div className="brand"><Logo/><span>ShadowByte AI</span></div>
-    <div className="role"><ShieldCheck size={17}/><span>Super Admin</span></div>
+    <div className="flex min-h-[58px] items-center justify-between gap-2">
+      <div className="brand"><Logo/><span>ShadowByte AI</span></div>
+      <button className="toggle" aria-label={collapsed?"Expand sidebar":"Collapse sidebar"} aria-expanded={!collapsed} onClick={()=>setCollapsed(!collapsed)}>{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</button>
+      <button className="close-nav" aria-label="Close navigation" onClick={()=>setMobile(false)}><PanelLeftClose/></button>
+    </div>
     {navigation.map(({label,icon:Icon},i) => <div key={label} className={[3,6,9].includes(i)?"extra":""}>
       {[1,6,10].includes(i) && <div className="divider"/>}
       <button aria-label={label} title={label} aria-current={active===i ? "location" : undefined} onClick={()=>navigate(i)}>
@@ -149,16 +158,15 @@ export default function SuperAdmin() {
     <aside className="desktop">{nav}</aside>
     {mobile && <div className="mobile-nav fixed inset-0 z-40 bg-black/50" onClick={()=>setMobile(false)}>
       <aside onClick={e=>e.stopPropagation()}>{nav}</aside>
-      <button className="absolute top-4 right-3 text-white" aria-label="Close navigation"><X/></button>
     </div>}
     <div className="workspace" inert={mobile}>
       <header className="sticky top-0 z-20 flex items-center gap-2 border-b px-3 sm:px-6">
 
-        <button className="icon mobile-nav" aria-label="Open navigation" onClick={()=>setMobile(true)}><Menu/></button>
+        <button className="icon mobile-nav" aria-label="Open navigation" onClick={()=>setMobile(true)}><PanelLeftOpen/></button>
         <div className="flex min-w-0 items-center gap-2">
-          {active?<button className="muted shrink-0" onClick={()=>navigate(0)}>← Overview</button>:<Link className="muted shrink-0" href="/">← Home</Link>}
+          {active?<button className="link shrink-0" onClick={()=>navigate(0)}>Overview</button>:<Link className="muted shrink-0" href="/">← Home</Link>}
           <ChevronRight size={15} className="muted hidden xl:block"/>
-          <b className="truncate">{navigation[active].label}</b>
+          <b className={active?"truncate":"truncate text-(--link)"}>{navigation[active].label}</b>
         </div>
         <div className="relative ml-auto" data-popup="">
           <button className="icon sm:hidden!" aria-label="Open search" onClick={()=>toggle("search")}><Search/></button>
@@ -195,7 +203,7 @@ export default function SuperAdmin() {
       <main id="overview" className="mx-auto max-w-[1600px] space-y-6 p-4 sm:p-6 2xl:p-8">
         {view!=="users" && <div className="flex flex-wrap items-center justify-between gap-4">
           <div><h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">{overview?"Welcome back, Super Admin":navigation[active].label}</h1>
-            <p className="muted mt-1 text-sm">ShadowByte AI · Version 1 <span className="demo" title="Accounts and approvals are live. Charts and platform usage are samples.">Demo</span></p>
+            {view==="approvals"?<p className="muted mt-1 text-sm">Review registration requests and manage organization access.</p>:<p className="muted mt-1 text-sm">ShadowByte AI · Version 1 <span className="demo" title="Accounts and approvals are live. Charts and platform usage are samples.">Demo</span></p>}
           </div>
           <div className="relative" data-popup="">
             <button className="primary" aria-expanded={menu==="actions"} onClick={()=>toggle("actions")}><Zap size={17}/>Quick Actions<ChevronDown size={16}/></button>
@@ -206,19 +214,10 @@ export default function SuperAdmin() {
           </div>
         </div>}
         {overview && <Analytics totals={[data.total,data.individuals,data.counts.approved??0]} count={pending} review={navigate}/>}
-          {view==="approvals" && <section className="panel" id="approvals">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2>Organization requests</h2>
-              {["pending","approved","rejected"].map(key=><button key={key} aria-pressed={key===status} className="link capitalize aria-pressed:underline" onClick={()=>{if(status!==key||page!==1)destination.current="approvals";setStatus(key);setPage(1);}}>{key} ({data.counts[key]??0})</button>)}
-            </div>
-            {!queue.length && <p className="muted">No {status} organizations.</p>}
-            {queue.map(item=><div className="row" key={item.id}>
-              <div className="mr-auto min-w-0 flex-1 basis-32 wrap-anywhere"><b>{item.name}</b><p className="muted text-xs">{item.subtitle}</p></div>
-              <button className="outline-btn" onClick={()=>open(item.id)}>View</button>
-              {status==="pending" && <button disabled={saving} className="primary" onClick={()=>decide(item.id,"approved")}>Approve</button>}
-            </div>)}
-            <Pages page={page} size={data.size} total={data.counts[status]??0} change={value=>{destination.current="approvals";setPage(value);}}/>
-          </section>}
+        {view==="approvals" && <Requests items={queue.map(row=>row.fields)} counts={data.counts} status={status}
+          filter={key=>{setStatus(key);setPage(1);}} search={orgSearch} onSearch={setOrgSearch} open={open} loading={!current}>
+          {current && <Pages page={page} size={current.size} total={current.matched??current.counts[status]??0} change={setPage}/>}
+        </Requests>}
           {view==="activity" && <section className="panel" id="activity"><h2 className="mb-3">Sample Platform Activity</h2>
             {activity.map(([Icon,text,time])=><div className="row" key={text}><Icon className="muted" size={18}/>
               <div className="min-w-0 flex-1">{text}<p className="muted text-xs">{time}</p></div></div>)}
@@ -233,16 +232,13 @@ export default function SuperAdmin() {
       </main>
     </div>
     {toast && <div role="status" className="fixed right-4 bottom-4 z-50 max-w-[90vw] rounded-xl bg-zinc-900 px-5 py-3 text-white shadow-lg wrap-anywhere">{toast}</div>}
-    {selected && <Modal title={selected.name} close={()=>setDetail("")}>
-      <p className="mb-4 wrap-anywhere">Submitted by {selected.fields.owner} ({selected.fields.email}) on {new Date(selected.fields.submitted_at).toLocaleString()}</p>
-      <OrganizationDetails fields={selected.fields}/>
-      {selected.fields.reason && <p className="mt-4 wrap-anywhere">Rejected · {selected.fields.reason}</p>}
+    {selected && <RequestDrawer item={selected.fields} close={()=>setDetail("")}>
       {status==="pending" && <div className="mt-6 space-y-3">
         <button disabled={saving} className="primary" onClick={()=>decide(selected.id,"approved")}>Approve request</button>
         <textarea className="block w-full rounded-lg border p-2" aria-label="Rejection reason" placeholder="Reason required to reject" maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/>
         <button className="outline-btn disabled:opacity-50" disabled={saving||!reason.trim()} onClick={()=>decide(selected.id,"rejected")}>Reject request</button>
       </div>}
-    </Modal>}
+    </RequestDrawer>}
     {report && <Modal title={report[0]} close={()=>setDetail("")}><p className="muted mb-3">{report[1]} priority · {report[2]}</p>{report[3]}</Modal>}
     {detail==="logout" && <Modal title="Sign out?" close={()=>setDetail("")}><p>This will end your current session.</p>
       <div className="mt-5 flex gap-3"><button className="outline-btn" onClick={()=>setDetail("")}>Cancel</button><button className="primary" onClick={async()=>{try{await signOut();}catch(e){setDetail("");notify(message(e));}}}>Logout</button></div></Modal>}
