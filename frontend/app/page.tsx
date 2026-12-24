@@ -1,3 +1,4 @@
+import Logo from "@/app/logo";
 import Link from "next/link";
 
 const features = [
@@ -21,13 +22,8 @@ export default function Home() {
   return (
     <div className="min-h-dvh bg-white font-sans text-[#090d27]">
       <header className="mx-auto flex w-[90%] max-w-6xl flex-wrap items-center justify-between gap-y-2 pt-3 text-sm font-medium lg:grid lg:h-19 lg:grid-cols-[1fr_auto_1fr] lg:pt-0">
-        <div className="flex items-center gap-1.5 whitespace-nowrap text-[15px] font-bold tracking-[-0.04em] min-[390px]:text-lg sm:gap-2 sm:text-[22px]">
-          <svg aria-hidden="true" viewBox="0 0 40 40" className="size-[1.3em]" stroke="#ff5900" strokeWidth="4.5" fill="none" strokeLinecap="round">
-            <g transform="rotate(45 20 20)">
-              <rect x="12" y="1" width="16" height="38" rx="8" />
-              <rect x="1" y="12" width="38" height="16" rx="8" />
-            </g>
-          </svg>
+        <div className="flex translate-y-1 items-center gap-1.5 whitespace-nowrap text-[15px] font-bold tracking-[-0.04em] min-[390px]:text-lg sm:gap-2 sm:text-[22px]">
+          <Logo />
           Shadow Byte AI
         </div>
         <nav className="order-last flex w-full justify-center gap-6 border-t border-zinc-100 py-1 text-[13px] text-slate-700 sm:gap-9 sm:text-[15px] lg:order-none lg:w-auto lg:border-0">

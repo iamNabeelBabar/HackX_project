@@ -1,6 +1,7 @@
 "use client";
 
 
+import Logo from "@/app/logo";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -35,12 +36,7 @@ export default function AuthForm({ signUp }: { signUp: boolean }) {
         </aside>
         <section className="flex flex-col items-center justify-between gap-[clamp(8px,1.6dvh,20px)] px-4 py-[clamp(8px,2dvh,28px)] sm:px-8">
           <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight [@media(max-height:620px)]:hidden">
-            <svg aria-hidden="true" viewBox="0 0 40 40" width="22" height="22" stroke="currentColor" strokeWidth="4" fill="none">
-              <g transform="rotate(45 20 20)">
-                <rect x="12" y="1" width="16" height="38" rx="8" />
-                <rect x="1" y="12" width="38" height="16" rx="8" />
-              </g>
-            </svg>
+            <Logo />
             Shadow Byte AI
           </Link>
           <div className="w-full max-w-[352px]">

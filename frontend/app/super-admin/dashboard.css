@@ -1,0 +1,79 @@
+﻿.admin {
+  --bg:#f6f7fa; --surface:white; --ink:#161d30; --muted:#5e697d;
+  --line:#e4e7ee; --link:#b13d0b; --green:#08765a; --rail:248px;
+  color:var(--ink); background:var(--bg); font-size:14px; min-height:100dvh;
+}
+.admin.night {
+  color-scheme:dark; --bg:#10131d; --surface:#1a2030; --ink:#f4f6fa;
+  --muted:#b0b9cc; --line:#333c50; --link:#ffa572; --green:#57d5af;
+}
+.admin :is(button,a) {cursor:pointer}
+.admin :focus-visible {outline:3px solid #638bff; outline-offset:2px}
+.admin button:disabled {cursor:default}
+.admin [id] {scroll-margin-top:86px}
+.admin .muted {color:var(--muted)}
+.admin .good {color:var(--green);font-weight:600}
+.admin .link {color:var(--link);font-weight:600}
+.admin .link:hover {text-decoration:underline}
+.admin h2 {font-size:18px; font-weight:650; letter-spacing:-.025em}
+.admin h3 {font-size:16px;font-weight:650;letter-spacing:-.015em}
+.admin aside {position:fixed; inset:0 auto 0 0; width:var(--rail); background:#111829; color:#d5dbea; z-index:30; overflow-y:auto}
+.admin nav {display:flex; flex-direction:column; gap:4px; padding:0 13px 16px; min-height:100%}
+.admin nav button,.admin .brand,.admin .role {display:flex; align-items:center; gap:11px; padding:0 12px}
+.admin .brand {height:70px; color:white; font-weight:700; font-size:20px; letter-spacing:-.04em}
+.admin .role {margin:5px 0 14px; height:36px; color:#ffb38a; font-weight:600; font-size:13px}
+.admin nav button {width:100%;font-weight:500;font-size:13px;text-align:left;min-height:43px;border-radius:9px}
+.admin nav svg {width:18px; height:18px; flex-shrink:0}
+.admin nav button:hover {background:#233049}
+.admin nav button[aria-current] {color:white; background:#c9480b}
+.admin .divider {height:1px;background:#2b3345;margin:10px 6px}
+.admin header {height:70px; background:var(--surface);border-color:var(--line)}
+.admin .icon {display:grid;place-items:center;width:36px;height:36px;flex-shrink:0;border-radius:9px}
+.admin .icon:hover,.admin .popup button:hover {background:var(--bg)}
+.admin .icon svg,.admin .popup svg {width:19px;height:19px}
+.admin .searchbox {display:flex;align-items:center;gap:9px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 12px;font-size:13px}
+.admin .searchbox input {width:clamp(140px,18vw,300px);outline:none}
+.admin .searchbox:focus-within {border-color:#638bff}
+.admin .popup {position:absolute;right:0;top:calc(100% + 10px);z-index:25;width:260px;max-height:60dvh;overflow:auto;background:var(--surface);border:1px solid var(--line);box-shadow:0 12px 32px #10182921;border-radius:12px;padding:6px}
+.admin .popup :is(button,b,p) {display:flex;align-items:center;gap:10px;width:100%;padding:10px;text-align:left;border-radius:7px;overflow-wrap:anywhere}
+.admin .primary,.admin .outline-btn {display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:600;padding:10px 15px;border-radius:9px;background:#c34407;color:white}
+.admin .primary:hover {background:#aa3905}
+.admin .outline-btn {color:var(--ink);background:var(--surface);border:1px solid var(--line)}
+.admin .outline-btn:hover {background:var(--bg)}
+.admin .demo {display:inline-block;padding:2px 7px;background:#ffeadb;color:#913708;font-size:11px;border-radius:5px;font-weight:700;margin-left:5px;vertical-align:1px}
+.admin .panel {min-width:0; background:var(--surface);color:var(--ink);padding:20px;border-radius:15px;border:1px solid var(--line);box-shadow:0 2px 4px #17203b04}
+.admin .metric {position:relative;padding:16px;container-type:inline-size}
+.admin .metric h3 {font-size:13px;font-weight:550;line-height:1.25;color:var(--muted)}
+.admin .glyph {display:grid;place-items:center;width:32px;height:32px;flex-shrink:0;border-radius:9px}
+.admin.night .glyph svg {filter:brightness(1.5)}
+.admin .spark {position:absolute;bottom:39px;right:15px;width:34%;max-width:95px}
+.admin .row {display:flex;align-items:center;gap:10px;padding:13px 0;border-top:1px solid var(--line);font-size:13px;flex-wrap:wrap}
+.admin .row button:not(.link) {padding:7px 11px}
+.admin .row p {margin-top:3px}
+.admin .desktop {display:none}
+@media(min-width:1024px) {
+  .admin .mobile-nav {display:none}
+  .admin .desktop {display:grid}
+  .admin aside.desktop {display:block}
+  .admin .workspace {margin-left:var(--rail)}
+  .admin.compact {--rail:72px}
+  .admin.compact nav span {display:none}
+  .admin.compact nav :is(button,.brand,.role) {justify-content:center;padding:0}
+}
+@media(max-width:639px) {
+  .admin .searchbox {display:none}
+  .admin .search-open,.admin .popup {position:fixed;top:74px;left:12px;right:12px;width:auto;background:var(--surface)}
+  .admin .search-open {display:flex}
+  .admin .search-open input {width:100%;font-size:16px}
+  .admin .search-results {top:124px}
+  .admin .actions {position:absolute;top:100%;margin-top:6px;left:0;right:auto;width:230px}
+  .admin .panel {padding:15px}
+  .admin .metric {padding:12px}
+  .admin .metric>div:first-child {flex-direction:column;align-items:start}
+  .admin .metric h3 {min-height:32px}
+  .admin .spark {display:none}
+  .admin .metric strong {font-size:24px}
+  .admin .metric .muted {font-size:11px}
+}
+
+body:has(nextjs-portal) .admin nav {padding-bottom:60px}

@@ -1,5 +1,15 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Organization approval demo
+
+With the dev server running, open [Super Admin](http://localhost:3000/super-admin) and [registration](http://localhost:3000/organization) in separate tabs of the same browser profile. Submit sample details, select **Organizations** in the dashboard sidebar, then **View** and **Approve request** for the submitted organization. Return to the registration tab and select **Go to dashboard**.
+
+The Version 1 dashboard starts with eight fictional requests. Local registration requests appear first and increase the pending count. Sample approvals, theme and notification changes reset on reload. Sidebar and quick actions navigate within the overview or show a demo notice. Search covers navigation, organizations and recent reports.
+
+Keep the applicant tab open. Its session storage identifies the applicant. Requests persist in local storage across reloads. **Reset demo** removes that applicant's pending request. To remove all demo requests, delete the local storage entries beginning with `shadow-byte:registration:` for this origin.
+
+This frontend preview has no admin authentication, server authorization or email delivery. Anyone using that browser profile can view and approve requests. Use fictional data only.
+
 ## Getting Started
 
 First, run the development server:

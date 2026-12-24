@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -40,7 +40,7 @@ function initial(state:State):Fields {
 }
 
 export default function RegistrationForm({state,onSave,demoSuggest}: {state:State} & (
-  | {demoSuggest:(fields:Fields)=>string;onSave:()=>void}
+  | {demoSuggest:(fields:Fields)=>string;onSave:(fields:Fields)=>void}
   | {demoSuggest?:undefined;onSave:(r:Registration)=>void}
 )) {
   const router=useRouter();
@@ -84,7 +84,11 @@ export default function RegistrationForm({state,onSave,demoSuggest}: {state:Stat
   async function submit(){
     if(busy)return;
     if(Object.keys(validation).length){report(validation);return;}
-    if(demoSuggest){onSave();return;}
+    if(demoSuggest){
+      try { onSave(form); }
+      catch { setFailure("Could not save your request. Enable browser storage or free up space and try again."); }
+      return;
+    }
     setBusy("submit");setFailure("");
     try{
       const revision=state.request?.revision;
@@ -145,7 +149,7 @@ export default function RegistrationForm({state,onSave,demoSuggest}: {state:Stat
       <Building2 className="shrink-0 text-orange-600" size={28}/>
       <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Register Your Organization</h1>
     </div>
-    <p className="mt-2 text-sm leading-6 text-zinc-600">{"Tell us how you plan to use Shadow Byte AI."} {demoSuggest && "This demo uses local suggestions and keeps your details in this page."}</p>
+    <p className="mt-2 text-sm leading-6 text-zinc-600">{"Tell us how you plan to use Shadow Byte AI."} {demoSuggest && "Use sample details only. Requests are stored in this browser and visible to anyone using its admin demo."}</p>
     {state.request?.reason&&<p className="mt-4 rounded-xl bg-red-50 p-3 text-red-800 wrap-anywhere">Rejection Reason: {state.request.reason}</p>}
     <form noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
       <fieldset disabled={!!busy} className="mt-6 grid min-w-0 gap-x-5 gap-y-4 sm:grid-cols-2">
@@ -168,7 +172,7 @@ export default function RegistrationForm({state,onSave,demoSuggest}: {state:Stat
       </fieldset>
       <div className="my-5 flex gap-3 rounded-xl border border-orange-100 bg-orange-50/80 p-4 text-sm">
         <Info size={18} className="mt-0.5 shrink-0 text-orange-700"/>
-        <div><strong>What happens next?</strong><p className="mt-1 leading-5 text-zinc-700">Your organization request will be reviewed by our Super Admin. Once approved, you can return here to create and manage AI chatbots for your organization. {state.notifications?"We will notify you by email when your request is reviewed.":"Check this page for updates."}</p></div>
+        <div><strong>What happens next?</strong><p className="mt-1 leading-5 text-zinc-700">Your organization request will be reviewed by our Super Admin. Once approved, you can return here to open your organization dashboard. {state.notifications?"We will notify you by email when your request is reviewed.":"Check this page for updates."}</p></div>
       </div>
       {failure&&<p role="alert" className="mb-3 text-red-700">{failure}</p>}
       <div className="flex flex-wrap justify-between gap-3">
