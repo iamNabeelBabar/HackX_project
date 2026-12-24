@@ -1,0 +1,32 @@
+"use client";
+
+import { useEffect, useState } from "react";
+export { Access } from "./session";
+import { api, message } from "./api-client";
+
+export function useResource<T>(route: string, interval = 0, shouldPoll?: (value:T)=>boolean) {
+  const [result,setResult] = useState<{route:string;data?:T;error?:string}>();
+  const [checking,setChecking]=useState(false);
+  const [version,reload] = useState(0);
+  useEffect(()=>{
+    let active=true;
+    let timer:number;
+    async function refresh() {
+      try {
+        const data=await api<T>(route);
+        if(active){setResult({route,data});setChecking(false);}
+        if(shouldPoll && !shouldPoll(data))return;
+      } catch(error) {
+        if(active) {
+          setChecking(false);
+          setResult({route,error:message(error)});
+        }
+      }
+      if(active && interval) timer=window.setTimeout(refresh,interval);
+    }
+    timer=window.setTimeout(refresh,0);
+    return ()=>{active=false;window.clearTimeout(timer);};
+  },[route,interval,version,shouldPoll]);
+  return {data:result?.route===route?result.data:undefined,error:result?.route===route?result.error:undefined,
+    checking,refresh:()=>{setChecking(true);reload(v=>v+1);}};
+}

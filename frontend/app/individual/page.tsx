@@ -1,4 +1,5 @@
-import BackLink from "../back-link";
+"use client";
+import { AccountBar } from "../session";
 import { Rubik } from "next/font/google";
 
 const rubik = Rubik({ subsets: ["latin"] });
@@ -60,10 +61,10 @@ export default function Page() {
     <main className="relative isolate grid min-h-dvh place-items-center overflow-hidden bg-slate-50 px-5 py-24 font-sans text-zinc-950">
       <DashboardPreview />
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,white_8%,rgba(255,255,255,0.88)_30%,rgba(238,242,255,0.35)_78%)]" />
-      <BackLink to="chooser" />
-      <h1 className={`${rubik.className} relative text-center text-[clamp(2rem,10vw,5.5rem)] leading-tight font-semibold tracking-[-0.055em]`}>
+      <div className="absolute inset-x-5 top-5 sm:inset-x-8"><AccountBar href="/account-type" label="Back to account types"/></div>
+      <div className="relative text-center"><p className="mb-2 text-sm font-medium text-slate-600">Individual workspace</p><h1 className={`${rubik.className} relative text-center text-[clamp(2rem,10vw,5.5rem)] leading-tight font-semibold tracking-[-0.055em]`}>
         Coming <span className="text-orange-600">Soon.</span>
-      </h1>
+      </h1></div>
     </main>
   );
 }

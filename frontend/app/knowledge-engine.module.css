@@ -1,0 +1,70 @@
+.engine {
+  position: relative;
+  width: min(100%, 540px);
+  justify-self: center;
+}
+
+.engine svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.trails, .dove, .tick {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .engine {
+    animation: arrive 650ms ease-out backwards;
+  }
+
+  .trails, .dove, .tick {
+    opacity: 1;
+    stroke: #fffea7;
+    filter: drop-shadow(0 0 9px #ff9500);
+  }
+
+  .trails path {
+    stroke-width: 13;
+    stroke-dasharray: 4 112;
+    animation: transmit 2.4s ease-in-out 2 both;
+  }
+
+  .trails path:nth-child(2) { animation-delay: 80ms; }
+  .trails path:last-child { animation-delay: 160ms; }
+
+  .dove, .tick {
+    stroke-width: 7;
+    stroke-dasharray: 100;
+    animation: trace 2.4s ease-in-out 2 both;
+  }
+
+  .tick {
+    stroke: white;
+    stroke-width: 12;
+    filter: drop-shadow(0 0 12px #00ffed);
+    animation-delay: 480ms;
+  }
+}
+
+@keyframes arrive {
+  from { opacity: 0; transform: translateY(10px); }
+}
+
+@keyframes transmit {
+  0%, 7% { stroke-dashoffset: 5; opacity: 0; }
+  15%, 38% { opacity: 1; }
+  48%, 100% { stroke-dashoffset: -102; opacity: 0; }
+}
+
+@keyframes trace {
+  0%, 39% { stroke-dashoffset: 100; opacity: 0; }
+  46% { opacity: 1; }
+  64% { stroke-dashoffset: 0; opacity: 1; }
+  79%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}

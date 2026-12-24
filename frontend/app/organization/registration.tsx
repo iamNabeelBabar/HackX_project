@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { AccountBar } from "../session";
 import { useRouter } from "next/navigation";
 import Select from "react-select";
 import * as flags from "country-flag-icons/react/3x2";
@@ -39,17 +40,14 @@ function initial(state:State):Fields {
   return Object.fromEntries(Object.keys(empty).map(k=>[k,r[k as Key]??""])) as Fields;
 }
 
-export default function RegistrationForm({state,onSave,demoSuggest}: {state:State} & (
-  | {demoSuggest:(fields:Fields)=>string;onSave:(fields:Fields)=>void}
-  | {demoSuggest?:undefined;onSave:(r:Registration)=>void}
-)) {
+export default function RegistrationForm({state,onSave,suggestPurpose,converting}:{state:State;converting:boolean;onSave:(r:Registration)=>void;suggestPurpose:(fields:Fields)=>string}) {
   const router=useRouter();
   const [form,setForm]=useState(()=>initial(state));
   const [errors,setErrors]=useState<Partial<Fields>>({});
-  const [busy,setBusy]=useState<"ai"|"submit"|null>(null);
+  const [busy,setBusy]=useState<"submit"|null>(null);
   const [generated,setGenerated]=useState("");
   const [failure,setFailure]=useState("");
-  const [aiError,setAiError]=useState("");
+
   const validation=validate(form);
   const ready=!validation.organization_name&&!validation.organization_type&&!validation.other_organization_type&&!validation.organization_description;
   const hint=ready?"Generate a chatbot purpose based on your organization description.":"Please complete your organization details first.";
@@ -57,7 +55,7 @@ export default function RegistrationForm({state,onSave,demoSuggest}: {state:Stat
     setForm(prev=>({...prev,[key]:value,...(key==="organization_type"?{other_organization_type:""}:{})}));
     setErrors(prev=>({...prev,[key]:undefined}));
     setFailure("");
-    setAiError("");
+
   }
   const details={
     organization_name:form.organization_name.trim(),organization_type:form.organization_type,
@@ -65,16 +63,12 @@ export default function RegistrationForm({state,onSave,demoSuggest}: {state:Stat
     organization_description:form.organization_description.trim(),
     country:form.country||null,organization_size:form.organization_size||null
   };
-  async function suggest(){
+  function suggest(){
     if(!ready||busy) return;
     if(form.chatbot_purpose.trim() && generated!==form.chatbot_purpose && !confirm("Replace your edited purpose with a new suggestion?"))return;
-    setBusy("ai"); setAiError("");
-    try{
-      const {purpose}=demoSuggest ? {purpose:demoSuggest(form)} : await api<{purpose:string}>("suggest",details);
-      update("chatbot_purpose",purpose);setGenerated(purpose);
-    }catch{
-      setAiError("Unable to generate a recommendation. Please try again or enter your purpose manually.");
-    }finally{setBusy(null);}
+    const purpose=suggestPurpose(form);
+    update("chatbot_purpose",purpose);
+    setGenerated(purpose);
   }
   function report(issues:Partial<Fields>){
     setErrors(issues);
@@ -84,15 +78,12 @@ export default function RegistrationForm({state,onSave,demoSuggest}: {state:Stat
   async function submit(){
     if(busy)return;
     if(Object.keys(validation).length){report(validation);return;}
-    if(demoSuggest){
-      try { onSave(form); }
-      catch { setFailure("Could not save your request. Enable browser storage or free up space and try again."); }
-      return;
-    }
+    if(converting && !confirm("Submit this request and change your account from Individual to Organization? Your sign-in stays the same."))return;
     setBusy("submit");setFailure("");
     try{
       const revision=state.request?.revision;
-      onSave(await api<Registration>("organization"+(revision?"?revision="+revision:""),{
+      const query=revision?"?revision="+revision:converting?"?convert_individual=true":"";
+      onSave(await api<Registration>("organization"+query,{
         ...details,official_email:form.official_email.trim(),chatbot_purpose:form.chatbot_purpose.trim()
       }));
     }catch(error){
@@ -126,8 +117,8 @@ export default function RegistrationForm({state,onSave,demoSuggest}: {state:Stat
         {ai && <div className="flex justify-end px-2 pt-2">
           <span className="group relative" tabIndex={ready?undefined:0} title={hint}>
             <button type="button" disabled={!ready||!!busy} onClick={suggest} className="inline-flex items-center gap-1.5 rounded-lg bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-800 transition enabled:hover:bg-orange-100 disabled:opacity-70">
-              {busy==="ai"?<LoaderCircle size={15} className="animate-spin"/>:<Sparkles size={15}/>}
-              {busy==="ai"?"Generating...":demoSuggest?"Suggest purpose":generated?"Regenerate":"Suggest with AI"}
+              <Sparkles size={15}/>
+              {generated?"Regenerate":"Suggest purpose"}
             </button>
             <span role="tooltip" className="invisible absolute right-0 bottom-full z-10 mb-1 w-52 rounded-lg bg-zinc-900 p-2 text-xs text-white group-hover:visible group-focus:visible">{hint}</span>
           </span>
@@ -137,19 +128,24 @@ export default function RegistrationForm({state,onSave,demoSuggest}: {state:Stat
         <div className="px-3 pb-1.5 text-right text-xs tabular-nums text-zinc-500">{form[k].length} / {max}</div>
       </div>
       <p className="mt-1 text-xs leading-5 text-zinc-600">{help}</p>
-      {ai&&aiError&&<p role="alert" className="text-sm text-red-700">{aiError}</p>}
     </Field>;
   }
   function cancel(){
     if(JSON.stringify(form)!==JSON.stringify(initial(state))&&!confirm("Discard unsaved changes?"))return;
-    router.push("/account-type"+window.location.search);
+    setForm(initial(state));
+    setErrors({});
+    setFailure("");
+    setGenerated("");
+    router.replace("/account-type");
   }
   return <div className={card+" max-w-[880px]"}>
+    <div className="mb-6"><AccountBar label="Back to account types" onBack={()=>{if(!busy)cancel();}}/></div>
     <div className="flex items-center gap-3">
       <Building2 className="shrink-0 text-orange-600" size={28}/>
       <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Register Your Organization</h1>
     </div>
-    <p className="mt-2 text-sm leading-6 text-zinc-600">{"Tell us how you plan to use Shadow Byte AI."} {demoSuggest && "Use sample details only. Requests are stored in this browser and visible to anyone using its admin demo."}</p>
+    <p className="mt-2 text-sm leading-6 text-zinc-600">{"Tell us how you plan to use Shadow Byte AI."}</p>
+    {converting && <p className="mt-2 text-sm text-orange-800">Your account stays Individual until you submit this request.</p>}
     {state.request?.reason&&<p className="mt-4 rounded-xl bg-red-50 p-3 text-red-800 wrap-anywhere">Rejection Reason: {state.request.reason}</p>}
     <form noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
       <fieldset disabled={!!busy} className="mt-6 grid min-w-0 gap-x-5 gap-y-4 sm:grid-cols-2">

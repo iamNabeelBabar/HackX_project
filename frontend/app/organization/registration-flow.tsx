@@ -1,13 +1,14 @@
 "use client";
 
-import { resetRequest, submitRequest, useRequests } from "./demo-requests";
+import { AccountBar, sessionChanged } from "../session";
+import { Access, useResource } from "../account";
 import Logo from "@/app/logo";
-import { useState } from "react";
-import { ArrowLeft, Check, Clock4, Info, LockKeyhole, RotateCw } from "lucide-react";
+
+import { Check, Clock4, LockKeyhole } from "lucide-react";
 import Link from "next/link";
 import RegistrationForm from "./registration";
 import options from "./options.json";
-import type { Fields } from "./workflow";
+import type { Fields, Registration } from "./workflow";
 
 const steps = [
   { label: "Submitted", Icon: Check, style: "bg-green-100 text-green-700" },
@@ -29,14 +30,16 @@ function suggest(fields: Fields) {
   return "Use the chatbot to " + goal + " at " + fields.organization_name.trim() + ".";
 }
 
-export default function RegistrationDemo() {
+type RegistrationState={email:string;kind:string;request:Registration|null};
+const awaitingReview=(state:RegistrationState)=>state.request?.status==="pending";
 
-  const { loading, blocked, current } = useRequests();
-  const [error, setError] = useState(false);
-  if (loading) return <p role="status">Loading registration…</p>;
-  if (blocked) return <p role="alert">Enable browser storage to use the registration demo.</p>;
-  if (current?.approved) return (
+export default function RegistrationFlow() {
+  const {data,error,refresh,checking}=useResource<RegistrationState>("organization",10000,awaitingReview);
+  if(!data)return <Access error={error}/>;
+  const current=data.request;
+  if (current?.status==="approved") return (
     <section className="w-full max-w-lg rounded-3xl bg-white p-8 text-center shadow-lg wrap-anywhere">
+      <div className="mb-5"><AccountBar href="/account-type" label="Back to account types"/></div>
       <Check className="mx-auto mb-4 size-12 rounded-full bg-green-100 p-2 text-green-800" />
       <h1 role="status" className="text-2xl font-bold">Registration approved</h1>
       <p className="my-5">{current.organization_name} can now access the dashboard.</p>
@@ -44,9 +47,10 @@ export default function RegistrationDemo() {
     </section>
   );
 
-  if (current) {
+  if (current?.status==="pending") {
     return (
       <section aria-labelledby="review-title" className="relative w-full max-w-[580px] rounded-3xl border border-[#e4d4c9] bg-white px-4 py-6 text-center text-[#10121e] shadow-[0_14px_40px_#6431151c] sm:px-8">
+        <div className="mb-5"><AccountBar href="/account-type" label="Back to account types"/></div>
         <div className="flex items-center justify-center gap-2 text-xl font-extrabold tracking-tight">
           <Logo />
           Shadow Byte AI
@@ -58,7 +62,7 @@ export default function RegistrationDemo() {
           Your request is under review
         </h1>
         <p className="mx-auto mt-2 max-w-[440px] text-sm leading-relaxed tracking-tight text-[#23232a] sm:text-base">
-          Keep this tab open. Once the Super Admin approves your request, you can open your dashboard here.
+          You can return at any time. Once the Super Admin approves your request, you can open your dashboard here.
         </p>
         <ol aria-label="Organization registration progress" className="relative mt-5 grid grid-cols-3 text-xs font-semibold text-zinc-600 before:absolute before:inset-x-[16.67%] before:top-5 before:h-0.5 before:bg-stone-400 sm:text-base sm:before:top-6">
           {steps.map(({label, Icon, style, current}) => (
@@ -70,28 +74,19 @@ export default function RegistrationDemo() {
             </li>
           ))}
         </ol>
-        <div className="mx-auto mt-5 flex max-w-[460px] flex-col justify-center gap-3 border-t border-[#ddd3cb] pt-5 sm:flex-row sm:gap-4">
-          <Link className={action + " bg-white text-zinc-950 shadow-md hover:bg-zinc-50 sm:grow-[1.48]"} href="/account-type">
-            <ArrowLeft aria-hidden="true" size="1.3em" /> Back to account types
-          </Link>
-          <button className={action + " border-2 border-stone-300 text-zinc-700 hover:bg-stone-50 sm:grow"} onClick={() => { try { resetRequest(current.id); } catch { setError(true); } }}>
-            <RotateCw aria-hidden="true" size="1.3em" /> Reset demo
-          </button>
+        <div className="mt-6 flex justify-center gap-5">
+          <button className={action+" bg-zinc-950 px-6 text-white"} disabled={checking} onClick={refresh}>{checking?"Checking…":"Check status"}</button>
         </div>
-        {error && <p role="alert">Could not reset. Check browser storage and try again.</p>}
-        <p className="mt-4 flex items-center justify-center gap-2 text-xs text-zinc-600 sm:text-sm">
-          <Info aria-hidden="true" className="shrink-0" size="1.3em" /> Browser demo only. No emails are sent.
-        </p>
       </section>
     );
   }
 
   return (
     <RegistrationForm
-      state={{ ...options, request: null, email: "", notifications: false, bots: [] }}
-      demoSuggest={suggest}
-      onSave={submitRequest}
+      state={{ ...options, request: current, email: data.email, notifications: true, bots: [] }}
+      converting={data.kind==="individual"}
+      suggestPurpose={suggest}
+      onSave={()=>{sessionChanged();window.location.replace("/organization");}}
     />
   );
 }
-

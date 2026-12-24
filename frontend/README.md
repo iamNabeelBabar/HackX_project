@@ -1,14 +1,12 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
-## Organization approval demo
+## Accounts and organization approval
 
-With the dev server running, open [Super Admin](http://localhost:3000/super-admin) and [registration](http://localhost:3000/organization) in separate tabs of the same browser profile. Submit sample details, select **Organizations** in the dashboard sidebar, then **View** and **Approve request** for the submitted organization. Return to the registration tab and select **Go to dashboard**.
+Start the [FastAPI service](../backend/README.md) before signing in. The frontend uses http://localhost:8000 by default. Only the public API origin belongs in NEXT_PUBLIC_API_URL. Keep all credentials in the backend.
 
-The Version 1 dashboard starts with eight fictional requests. Local registration requests appear first and increase the pending count. Sample approvals, theme and notification changes reset on reload. Sidebar and quick actions navigate within the overview or show a demo notice. Search covers navigation, organizations and recent reports.
+Open [registration](http://localhost:3000/organization/sign-up) in one browser profile and sign in as the configured owner in another. Cookies are shared across tabs in a profile. Sign-in, logout and account changes notify other tabs using a timestamp only. The session is checked on navigation, when returning to a tab and at the server-reported expiration time. Get started opens account selection for signed-in non-admin users. The individual preview links back to the chooser. An individual can open registration without changing account type until they confirm and submit. Previewing the individual workspace preserves an existing organization. Signed-in users can resume from the homepage and sign out from the account menu. Admin navigation uses URL fragments so refresh and browser Back retain the selected view. The [Super Admin dashboard](http://localhost:3000/super-admin) refreshes users and requests every 15 seconds. Select Organizations to view, approve or reject a request. Pending applicants check automatically every 10 seconds and can return later. Rejected applicants can edit and resubmit.
 
-Keep the applicant tab open. Its session storage identifies the applicant. Requests persist in local storage across reloads. **Reset demo** removes that applicant's pending request. To remove all demo requests, delete the local storage entries beginning with `shadow-byte:registration:` for this origin.
-
-This frontend preview has no admin authentication, server authorization or email delivery. Anyone using that browser profile can view and approve requests. Use fictional data only.
+Users, sign-in history and organization approvals come from the API. Unrelated charts, health, reports and AI metrics remain samples. Old browser-only demo records are not migrated.
 
 ## Getting Started
 

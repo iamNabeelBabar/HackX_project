@@ -1,3 +1,6 @@
+import Image from "next/image";
+import engine from "./knowledge-engine.png";
+import styles from "./knowledge-engine.module.css";
 import Logo from "@/app/logo";
 import Link from "next/link";
 
@@ -40,7 +43,7 @@ export default function Home() {
       </header>
       <main>
         <section className="bg-[#020830] bg-[url('/midnight.png')] bg-cover bg-center text-white">
-          <div className="mx-auto grid w-[90%] max-w-6xl items-center gap-10 py-14 text-center md:min-h-[clamp(480px,67svh,660px)] md:grid-cols-[1.15fr_1fr] md:gap-6 md:py-16 md:text-left">
+          <div className="mx-auto grid w-[90%] max-w-6xl items-center gap-10 py-14 text-center md:min-h-[clamp(480px,67svh,660px)] md:grid-cols-[1.15fr_1fr] md:gap-6 md:py-7 md:text-left">
             <div>
               <h1 className="text-[clamp(1.875rem,9.5vw,3.25rem)] leading-[1.08] font-bold tracking-[-0.045em] md:text-[clamp(2.375rem,4.8vw,3.75rem)]">
                 Your knowledge.<br />
@@ -61,7 +64,18 @@ export default function Home() {
                 </button>
               </div>
             </div>
-            <div id="chat-panel" aria-hidden="true" className="aspect-[1.35] w-full max-w-[390px] justify-self-center rounded-[20px] bg-white shadow-[0_24px_72px_-16px_rgba(0,0,35,0.5)] md:aspect-[1.1] md:w-[85%]" />
+            <div id="chat-panel" className={styles.engine}>
+              <Image src={engine} alt="A chatbot turns PDF, DOC and FAQ content into a verified answer." sizes="(min-width: 1280px) 540px, (min-width: 768px) 42vw, 90vw" preload />
+              <svg aria-hidden="true" viewBox="0 0 1377 1142" fill="none">
+                <g className={styles.trails}>
+                  <path pathLength="100" d="M374 427 Q419 490 536 536"/>
+                  <path pathLength="100" d="M729 378 L729 613"/>
+                  <path pathLength="100" d="M1071 434 Q1000 500 829 603"/>
+                </g>
+                <path className={styles.dove} pathLength="100" d="M550 508 Q600 570 688 599 Q741 624 768 684 Q832 581 888 635 L914 648 Q880 650 862 698 Q825 841 668 836"/>
+                <path className={styles.tick} pathLength="100" d="M495 997 L515 1017 L553 978"/>
+              </svg>
+            </div>
           </div>
         </section>
         <section id="features" aria-label="Features" className="mx-auto grid w-[90%] max-w-6xl divide-y divide-slate-200 py-4 md:grid-cols-3 md:divide-x md:divide-y-0 md:py-11">

@@ -1,11 +1,11 @@
-﻿import {
-  LayoutDashboard, Users, Building2, ShieldCheck, Bot, Library, ShieldAlert,
+import {
+  ChartColumn, Users, Building2, ShieldCheck, Bot, Library, ShieldAlert,
   Flag, ChartNoAxesCombined, ScrollText, Settings, UserRound, MessagesSquare, ClipboardClock,
 } from "lucide-react";
 
 export const navigation = [
-  { label: "Overview", icon: LayoutDashboard, target: "overview" },
-  { label: "User Management", icon: Users, target: "growth" },
+  { label: "Overview", icon: ChartColumn, target: "overview" },
+  { label: "User Management", icon: Users, target: "users" },
   { label: "Organizations", icon: Building2, target: "approvals" },
   { label: "Admin Management", icon: ShieldCheck },
   { label: "AI Assistants", icon: Bot, target: "assistants" },
@@ -33,16 +33,7 @@ export const metrics = [
   ["Pending Reports", "23", Flag, "#df4560", "Review"],
 ] as const;
 
-export const organizations = [
-  ["Northstar Labs", "Software", "Answer developer questions about product integrations."],
-  ["Atlas Health", "Healthcare", "Help patients find clinics and book appointments."],
-  ["Cedar Academy", "Education", "Guide students through enrollment and course selection."],
-  ["Harbor Studio", "Design", "Collect design briefs from prospective clients."],
-  ["Lumen Solar", "Energy", "Explain residential installation options."],
-  ["Finch Market", "Retail", "Help customers track deliveries and returns."],
-  ["Willow Trust", "Nonprofit", "Match volunteers with local opportunities."],
-  ["Summit Freight", "Logistics", "Provide shipment updates for business customers."],
-];
+
 
 export const reports = [
   ["Incorrect support response", "High", "Open", "A support assistant quoted an outdated refund policy."],
@@ -56,11 +47,3 @@ export const activity = [
   [Bot, "Atlas Health created a booking assistant", "28 min ago"],
   [ShieldCheck, "Admin Alex Morgan reviewed a report", "45 min ago"],
 ] as const;
-
-export const trends = [
-  [2,5,4,8,6,10,9,15,13,17,16,21],
-  [3,6,5,9,8,7,13,10,16,15,19,21],
-  [4,4,8,6,10,9,13,15,12,16,15,19],
-  [2,7,6,10,8,13,10,16,14,21,18,22],
-];
-

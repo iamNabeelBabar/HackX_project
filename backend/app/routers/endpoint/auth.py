@@ -1,0 +1,124 @@
+import httpx2
+from authlib.integrations.base_client.errors import OAuthError
+from authlib.integrations.starlette_client import OAuth
+from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.responses import RedirectResponse
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
+from starlette.concurrency import run_in_threadpool
+
+from app.core.config import limiter, settings
+from app.models import Login, User
+from app.routers.dependencies import DB, Current
+from app.schemas import Code, Credentials, Reset, Signup
+from app.services import auth
+from app.utils.security import digest, dummy, passwords
+
+router = APIRouter(prefix="/auth", tags=["Authentication"])
+oauth = OAuth()
+google = oauth.register(
+    "google",
+    client_id=settings.google_client_id,
+    client_secret=settings.google_client_secret,
+    server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
+    client_kwargs={"scope": "openid email profile", "code_challenge_method": "S256"},
+)
+
+
+@router.post("/code")
+@limiter.limit("5/minute")
+def code(request: Request, data: Code, db: DB):
+    auth.issue(db, data.email, data.purpose)
+    return {"sent": True}
+
+
+@router.post("/signup")
+@limiter.limit("10/minute")
+def signup(request: Request, data: Signup, response: Response, db: DB):
+    auth.verify(db, data.email, "signup", data.code)
+    if db.scalar(select(User.id).where(User.email == data.email)):
+        raise HTTPException(409, "Already registered. Sign in instead.")
+    return auth.login(
+        db,
+        User(
+            name=data.name.strip(),
+            email=data.email,
+            password_hash=passwords.hash(data.password),
+        ),
+        response,
+        "signup",
+    )
+
+
+@router.post("/signin")
+@limiter.limit("10/minute")
+def signin(request: Request, data: Credentials, response: Response, db: DB):
+    user = db.scalar(select(User).where(User.email == data.email).with_for_update())
+    hashed = user.password_hash if user else None
+    if not passwords.verify(data.password, hashed or dummy) or not hashed:
+        raise HTTPException(
+            401,
+            "Incorrect email or password. If you registered with Google, use Google sign-in.",
+        )
+    return auth.login(db, user, response, "password")
+
+
+@router.post("/reset")
+@limiter.limit("10/minute")
+def reset(request: Request, data: Reset, response: Response, db: DB):
+    auth.verify(db, data.email, "reset", data.code)
+    user = db.scalar(select(User).where(User.email == data.email).with_for_update())
+    if not user or not user.password_hash:
+        raise HTTPException(
+            400, "No password account found. Use Google sign-in or register first."
+        )
+    user.password_hash = passwords.hash(data.password)
+    db.execute(update(Login).where(Login.user_id == user.id).values(token=None))
+    return auth.login(db, user, response, "reset")
+
+
+@router.get("/me")
+def me(request: Request, user: Current):
+    return {**auth.profile(user), "session_seconds": request.state.session_seconds}
+
+
+@router.post("/logout")
+def logout(request: Request, response: Response, db: DB):
+    db.execute(
+        update(Login)
+        .where(Login.token == digest(request.cookies.get("sb_session", "")))
+        .values(token=None)
+    )
+    db.commit()
+    response.delete_cookie("sb_session")
+    return {"ok": True}
+
+
+@router.get("/google")
+async def start(request: Request):
+    try:
+        return await google.authorize_redirect(
+            request, settings.api_url + "/auth/google/callback", prompt="select_account"
+        )
+    except (OAuthError, httpx2.HTTPError):
+        return RedirectResponse(
+            settings.frontend_url + "/organization/sign-in?error=google"
+        )
+
+
+@router.get("/google/callback")
+async def callback(request: Request, db: DB):
+    failure = settings.frontend_url + "/organization/sign-in?error="
+    try:
+        token = await google.authorize_access_token(request)
+        claims = token["userinfo"]
+        if claims.get("email_verified") is not True:
+            return RedirectResponse(failure + "unverified")
+        response = RedirectResponse(settings.frontend_url)
+        profile = await run_in_threadpool(auth.google_login, db, claims, response)
+        response.headers["location"] = settings.frontend_url + profile["path"]
+        return response
+    except (HTTPException, IntegrityError):
+        return RedirectResponse(failure + "existing")
+    except (OAuthError, httpx2.HTTPError, KeyError, ValueError):
+        return RedirectResponse(failure + "google")
