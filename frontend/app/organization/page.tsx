@@ -1,10 +1,12 @@
-import BackLink from "../back-link";
+import { Manrope } from "next/font/google";
+import RegistrationDemo from "./registration-demo";
+
+const manrope = Manrope({ subsets: ["latin"] });
 
 export default function Page() {
   return (
-    <main className="relative grid min-h-dvh place-content-center gap-6 bg-white px-5 py-24 text-center font-sans text-black">
-      <h1 className="text-3xl font-semibold">This is an organization page.</h1>
-      <BackLink to="chooser" />
+    <main className={`${manrope.className} grid min-h-dvh place-items-center bg-[#fff7ef] px-4 py-8 text-zinc-950 sm:py-12 [&_button:enabled]:cursor-pointer [&_select:enabled]:cursor-pointer [&_button:disabled]:cursor-not-allowed`}>
+      <RegistrationDemo />
     </main>
   );
 }
