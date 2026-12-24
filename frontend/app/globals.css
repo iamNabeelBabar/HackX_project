@@ -59,7 +59,7 @@ body {
 }
 
 @media (hover: hover) {
-  .next-button:enabled:hover {
+  .welcome-options .next-button:enabled:hover {
     background-position: right center;
     box-shadow: 0 5px 14px -5px #88133766;
   }
@@ -84,7 +84,13 @@ body {
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .next-button:enabled:hover > span {
+  .welcome-options .next-button:enabled:hover > span {
     transform: translateX(3px);
+  }
+}
+
+@layer base {
+  button, [role="button"], input[type="checkbox"] {
+    cursor: pointer;
   }
 }
