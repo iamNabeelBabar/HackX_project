@@ -22,7 +22,7 @@ The overview refreshes platform analytics every 30 seconds. User Growth shows cu
 
 In [Chatbot Instructions](http://localhost:3000/super-admin#Chatbot%20Instructions), enter a name and a restriction such as “Do not answer medical questions.” Select Block and save. Leave both scope IDs empty to apply the rule to every chatbot. Exact phrases are optional. Enabled rules are checked against each new question and its contextual meaning before knowledge retrieval. Disabling a rule affects subsequent turns.
 
-Approved applicants can open the [organization dashboard](http://localhost:3000/organization/dashboard). The green overview shows conversation growth, question counts, workspace usage, chatbot distribution and weekly activity. The Action Center opens pending access requests and unanswered questions. The orange Super Admin overview retains platform-wide data.
+Approved applicants can open the [organization dashboard](http://localhost:3000/organization/dashboard). The green overview shows conversation growth, question counts, workspace usage, chatbot distribution and weekly activity. The Action Center opens pending access requests and unanswered questions. In Unanswered Questions, check suggested wording before publishing. Save draft stores the text only and accepts a question without an answer. The question list scrolls independently. Owners can add a standalone FAQ, edit a published answer from Resolved, or delete a review and its linked knowledge while keeping past conversations. Reopened drafts default to private delivery after a reload. Choose Add to knowledge to share an answer and wait for indexing to finish. The orange Super Admin overview retains platform-wide data.
 
 ## Getting Started
 

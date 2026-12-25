@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { ArrowRight, Bot as BotIcon, BookOpen, Check, Copy, Ellipsis, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, Bot as BotIcon, Check, Copy, Ellipsis, RefreshCw, ShieldCheck } from "lucide-react";
 import { api, message } from "../api-client";
 import { useResource } from "../account";
 import { root, type Bot } from "./client";
 import kit from "./knowledge.module.css";
 import s from "./operations.module.css";
+import Inbox from "./inbox";
 import Instructions from "./instructions";
 import Playground from "./playground";
 
@@ -20,15 +21,6 @@ export type Summary = {
   knowledge: number;
   tokens: number;
   cost: string | null;
-};
-type Gap = {
-  id: string;
-  question: string;
-  original: string;
-  reason: string;
-  answer: string;
-  created_at: string;
-  status: string;
 };
 type Rejection = {
   id: string;
@@ -95,181 +87,10 @@ export function MetricTotals({ data }: { data: Summary }) {
   );
 }
 
-function Editor({
-  row,
-  path,
-  refresh,
-}: {
-  row: Gap;
-  path: string;
-  refresh: () => void;
-}) {
-  const [question, setQuestion] = useState(row.question);
-  const [answer, setAnswer] = useState(row.answer);
-  const [busy, setBusy] = useState("");
-  const [error, fail] = useState("");
-  const [feedback, tell] = useState("");
-  async function act(action: string) {
-    if (
-      action === "REJECT" &&
-      !confirm(
-        "Close this question and send a standard decline message? Your draft will not be sent.",
-      )
-    )
-      return;
-    if (
-      action === "CLARIFY" &&
-      !confirm("Send this follow-up question in the original conversation?")
-    )
-      return;
-    if (
-      action === "PUBLISH" &&
-      !confirm(
-        "Approve this question and answer for everyone who can use the chatbot?",
-      )
-    )
-      return;
-    if (
-      action === "PRIVATE" &&
-      !confirm("Send this answer only to the original conversation?")
-    )
-      return;
-    setBusy(action);
-    fail("");
-    tell("");
-    try {
-      if (action === "RETRY") {
-        await api(path + "/" + row.id + "/retry", {});
-        refresh();
-        return;
-      }
-      const result = await api<Gap>(
-        path + "/" + row.id,
-        action === "REJECT" ? { action } : { action, question, answer },
-        "POST",
-        90000,
-      );
-      setAnswer(result.answer);
-      if (action === "IMPROVE")
-        tell("Wording updated. Review the answer before sending.");
-      else {
-        tell(
-          action === "SAVE"
-            ? "Draft saved"
-            : action === "PRIVATE"
-              ? "Private reply sent"
-              : action === "CLARIFY"
-                ? "Follow-up question sent"
-                : action === "REJECT"
-                  ? "Question declined"
-                  : "Indexing approved answer…",
-        );
-        refresh();
-      }
-    } catch (e) {
-      fail(message(e));
-    } finally {
-      setBusy("");
-    }
-  }
-  const editable = ["OPEN", "REVIEW"].includes(row.status);
-  const disabled = !!busy || !question.trim() || !answer.trim();
-  return (
-    <article className={s.item}>
-      <small>
-        {new Date(row.created_at).toLocaleString()} · {label(row.reason)} ·{" "}
-        {row.status}
-      </small>
-      <h2>{row.original}</h2>
-      {editable ? (
-        <>
-          <label>
-            Question
-            <textarea
-              rows={2}
-              disabled={!!busy}
-              value={question}
-              maxLength={1000}
-              onChange={(e) => setQuestion(e.target.value)}
-            />
-          </label>
-          <label>
-            Answer or follow-up question
-            <textarea
-              rows={4}
-              disabled={!!busy}
-              value={answer}
-              maxLength={16000}
-              onChange={(e) => setAnswer(e.target.value)}
-              placeholder="Write a verified answer or ask one question…"
-            />
-          </label>
-          <div className={s.actions}>
-            <button disabled={disabled} onClick={() => act("IMPROVE")}>
-              <Sparkles size={15} />
-              Improve wording
-            </button>
-            <button disabled={disabled} onClick={() => act("SAVE")}>
-              Save draft
-            </button>
-            <button disabled={disabled} onClick={() => act("PRIVATE")}>
-              Reply Privately
-            </button>
-            <button disabled={disabled} onClick={() => act("CLARIFY")}>
-              Ask for clarification
-            </button>
-            <button disabled={!!busy} onClick={() => act("REJECT")}>
-              Decline
-            </button>
-            <button
-              className={kit.primary}
-              disabled={disabled}
-              onClick={() => act("PUBLISH")}
-            >
-              <BookOpen size={15} />
-              Save &amp; Add to Knowledge
-            </button>
-          </div>
-          <small>
-            Follow-up questions can be up to 300 characters and must end with a
-            question mark. Private replies stay in the original conversation. Shared answers
-            become available after indexing.
-          </small>
-        </>
-      ) : (
-        <>
-          <p>{row.answer}</p>
-          {row.status === "FAILED" && (
-            <button disabled={!!busy} onClick={() => act("RETRY")}>
-              Retry indexing
-            </button>
-          )}
-          {row.status === "INDEXING" && (
-            <small>Waiting for the knowledge worker to finish indexing…</small>
-          )}
-        </>
-      )}
-      {error && <div role="alert">{error}</div>}
-      {(busy || feedback) && (
-        <small aria-live="polite">{busy ? "Working…" : feedback}</small>
-      )}
-    </article>
-  );
-}
-
-const indexing = (rows: Gap[]) => rows.some((r) => r.status === "INDEXING");
-function Queue({ bot, rejected }: { bot: string; rejected: boolean }) {
-  const [offset, setOffset] = useState(0),
-    [closed, toggle] = useState(false);
+function Queue({ bot }: { bot: string }) {
+  const [offset, setOffset] = useState(0);
   const path = root + "/" + bot;
-  const route =
-    path +
-    (rejected ? "/rejected?" : "/unanswered?closed=" + closed + "&") +
-    "offset=" +
-    offset;
-  const gaps = useResource<Gap[]>(rejected ? null : route, 4500, indexing);
-  const denied = useResource<Rejection[]>(rejected ? route : null);
-  const current = rejected ? denied : gaps;
+  const current = useResource<Rejection[]>(path + "/rejected?offset=" + offset);
   const [failure, fail] = useState(""),
     [busy, working] = useState(false);
   async function restore(id: string) {
@@ -277,7 +98,7 @@ function Queue({ bot, rejected }: { bot: string; rejected: boolean }) {
     fail("");
     try {
       await api(path + "/access/" + id + "/restore", {});
-      denied.refresh();
+      current.refresh();
     } catch (e) {
       fail(message(e));
     } finally {
@@ -287,16 +108,6 @@ function Queue({ bot, rejected }: { bot: string; rejected: boolean }) {
   return (
     <>
       <div className={s.actions}>
-        {!rejected && (
-          <button
-            onClick={() => {
-              toggle(!closed);
-              setOffset(0);
-            }}
-          >
-            {closed ? "Show pending" : "Show resolved"}
-          </button>
-        )}
         <button disabled={current.checking} onClick={current.refresh}>
           <RefreshCw size={15} />
           Refresh
@@ -308,12 +119,10 @@ function Queue({ bot, rejected }: { bot: string; rejected: boolean }) {
       {!current.error && !current.data && <p>Loading questions…</p>}
       {current.data?.length === 0 && (
         <p className={s.item}>
-          No {rejected ? "rejected" : closed ? "resolved" : "unanswered"}{" "}
-          questions here.
+          No rejected questions here.
         </p>
       )}
-      {rejected
-        ? denied.data?.map((r) => (
+      {current.data?.map((r) => (
             <article className={s.item} key={r.id}>
               <small>
                 {new Date(r.created_at).toLocaleString()} · {label(r.reason)}
@@ -335,14 +144,6 @@ function Queue({ bot, rejected }: { bot: string; rejected: boolean }) {
                 </button>
               )}
             </article>
-          ))
-        : gaps.data?.map((row) => (
-            <Editor
-              key={row.id}
-              row={row}
-              path={path + "/unanswered"}
-              refresh={gaps.refresh}
-            />
           ))}
       <div className={s.actions}>
         {offset > 0 && (
@@ -443,6 +244,14 @@ export function Operations({
         }
       />
     );
+  if (view === "questions" && bot && own.data && assigned.data && !own.error && !assigned.error)
+    return <Inbox
+        key={bot.id}
+        bot={bot}
+        bots={bots}
+        choose={choose}
+        canManage={own.data.some((item) => item.id === bot.id)}
+      />;
   return (
     <div className={kit.base}>
       {adminList ? (
@@ -505,7 +314,6 @@ export function Operations({
           <Queue
             key={view + bot.id}
             bot={bot.id}
-            rejected={view === "rejected"}
           />
         </>
       )}
