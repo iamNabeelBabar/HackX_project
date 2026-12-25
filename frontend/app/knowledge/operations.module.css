@@ -83,3 +83,107 @@
     padding: 12px;
   }
 }
+.botHeading h1, .botTitle, .botId {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.botHeading h1 {
+  font-size: clamp(21px, 3cqw, 25px);
+  font-weight: 600;
+  letter-spacing: -.035em;
+}
+.botHeading h1 span {
+  background: #e7ecf3;
+  font-size: 14px;
+  font-weight: 550;
+  padding: 3px 8px;
+  border-radius: 10px;
+}
+.botHeading p { margin-top: 5px; font-size: 14px; }
+.botCard {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 16px;
+  align-items: center;
+  padding: 16px;
+  border: 1px solid #dfe5ee;
+  border-radius: 15px;
+  background: white;
+  box-shadow: 0 4px 14px #192c490a;
+}
+.botIcon {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  background: #e7f7ec;
+  color: #086633;
+  border-radius: 13px;
+}
+.botTitle { flex-wrap: wrap; gap: 6px 10px; }
+.botTitle h2 { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.botTitle span {
+  padding: 3px 9px;
+  background: #eef1f6;
+  border-radius: 7px;
+  color: #45516a;
+  font-size: 12px;
+  font-weight: 500;
+}
+.botTitle span::first-letter { text-transform: uppercase; }
+.botTitle [data-status="PUBLISHED"] { background: #e7f7ec; color: #086633; }
+.botId {
+  margin-top: 3px;
+  font-size: 13px;
+  color: #52647c;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.botId button, .botMenu summary {
+  border: none;
+  min-height: 32px;
+  padding: 6px;
+  flex-shrink: 0;
+  color: inherit;
+}
+.botInfo small:empty { display: none; }
+.botCard .configure {
+  background: #07833d;
+  border: none;
+  color: white;
+  font-size: 14px;
+  font-weight: 550;
+  padding: 11px 16px;
+}
+.botCard .configure:hover { background: #086833; }
+.botMenu { position: relative; }
+.botMenu summary { list-style: none; }
+.botMenu summary::-webkit-details-marker { display: none; }
+.botMenu div {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  z-index: 2;
+  width: 184px;
+  padding: 5px;
+  border-radius: 10px;
+  border: 1px solid #dfe5ee;
+  background: white;
+  box-shadow: 0 8px 24px #192c4917;
+}
+.botMenu a { display: block; padding: 10px; border-radius: 6px; font-size: 13px; }
+.botMenu a:hover { background: #f5f7fb; }
+@container (max-width: 760px) {
+  .botCard { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; }
+  .botIcon { width: 44px; height: 44px; align-self: start; }
+  .botIcon svg { width: 24px; }
+  .botMenu { grid-column: 3; grid-row: 1; align-self: start; }
+  .botCard .configure { grid-column: 1 / -1; }
+  .botId { font-size: 12px; }
+}
+@container (max-width: 460px) {
+  .botInfo { display: contents; }
+  .botId, .botInfo small { grid-column: 1 / -1; margin: 0; }
+  .botCard { padding: 14px; }
+}

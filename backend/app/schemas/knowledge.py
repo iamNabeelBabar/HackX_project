@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import (
     AfterValidator,
+    AliasPath,
     AwareDatetime,
     BaseModel,
     ConfigDict,
@@ -53,6 +54,10 @@ class BotInput(Input):
 class BotOut(BaseModel):
     id: UUID
     name: str
+
+
+class BotSummary(BotOut):
+    status: str = Field("DRAFT", validation_alias=AliasPath("configuration", "status"))
 
 
 class Validity(Input):

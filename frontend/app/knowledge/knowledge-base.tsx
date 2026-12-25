@@ -7,12 +7,14 @@ import {
   ChevronRight,
   FileText,
   Files,
+  FlaskConical,
   HelpCircle,
   Layers,
   Library,
   Plus,
   Search,
   SlidersHorizontal,
+  Sparkles,
   Upload,
   Wallet,
   MoreHorizontal,
@@ -21,8 +23,6 @@ import {
 import { FAQReview } from "./faq-review";
 import Playground from "./playground";
 import Policies from "./policies";
-import { FlaskConical } from "lucide-react";
-import { Sparkles } from "lucide-react";
 import { api, message } from "../api-client";
 import { useResource } from "../account";
 import {
@@ -142,10 +142,20 @@ export default function KnowledgeBase({
     </select>
   );
   return (
-    <div className={styles.base}>
+    <div className={styles.base} data-workspace={workspace}>
       {bot ? (
-        <LibraryView key={bot.id} bot={bot} selector={<>{selector}
-          <button onClick={()=>test(bot.id)}><FlaskConical size={16}/>Playground</button></>} />
+        <LibraryView
+          key={bot.id}
+          bot={bot}
+          selector={
+            <>
+              {selector}
+              <button onClick={() => test(bot.id)}>
+                <FlaskConical size={17} /> Playground
+              </button>
+            </>
+          }
+        />
       ) : (
         <>
           <Header />
@@ -496,7 +506,11 @@ function LibraryView({ bot, selector }: { bot: Bot; selector: ReactNode }) {
     [Files, "Total Documents", summary?.documents],
     [HelpCircle, "Total FAQs", summary?.faqs],
     [Layers, "Indexed Chunks", summary?.chunks],
-    [Wallet, "Estimated Embedding Cost", summary && cost(summary.cost)],
+    [
+      Wallet,
+      "Embedding Cost",
+      summary && (summary.cost === null ? "Unavailable" : cost(summary.cost)),
+    ],
   ] as const;
   const data = history ? jobs : result;
   const visible = result?.items.filter((r) => !r.deleted_at) ?? [];
@@ -563,7 +577,7 @@ function LibraryView({ bot, selector }: { bot: Bot; selector: ReactNode }) {
             <div>
               <p>{title}</p>
               <strong>{value?.toLocaleString() ?? "—"}</strong>
-              {title === "Estimated Embedding Cost" && summary && (
+              {Icon === Wallet && summary && (
                 <small>
                   {summary.tokens.toLocaleString()} embedding tokens
                 </small>
@@ -572,450 +586,459 @@ function LibraryView({ bot, selector }: { bot: Bot; selector: ReactNode }) {
           </article>
         ))}
       </section>
-      <div className={styles.line}>
-        <button className={styles.primary} onClick={() => startStudio("")}>
-          <Sparkles size={16} />
-          Generate FAQs with AI
-        </button>
-        {summary && (
-          <p>
-            {summary.ai_requests.toLocaleString()} AI requests ·{" "}
-            {summary.ai_tokens.toLocaleString()} tokens ·{" "}
-            {cost(summary.ai_cost)}
-          </p>
-        )}
-      </div>
-      <div className={styles.tabs}>
-        {tabs.map((label, i) => (
-          <button
-            key={label}
-            aria-pressed={tab === i}
-            onClick={() => switchTab(i)}
-          >
-            {label}
-            {i === 4 && !!summary?.pending && " (" + summary.pending + ")"}
+      <section className={styles.libraryPanel} aria-label="Knowledge sources">
+        <div className={styles.line}>
+          <button className={styles.primary} onClick={() => startStudio("")}>
+            <Sparkles size={16} />
+            Generate FAQs with AI
           </button>
-        ))}
-      </div>
-      {!history && (
-        <section className={styles.tools}>
-          <label className={styles.search}>
-            <Search size={17} />
-            <input
-              aria-label="Search knowledge"
-              type="search"
-              placeholder="Search knowledge"
-              value={query}
-              maxLength={160}
-              onChange={(e) => {
-                reset();
-                setQuery(e.target.value);
-              }}
-            />
-          </label>
-          <select
-            aria-label="Knowledge type"
-            value={filter.knowledge_type ?? ""}
-            onChange={(e) => {
-              setTab(Math.max(0, types.indexOf(e.target.value)));
-              change({ knowledge_type: e.target.value });
-            }}
-          >
-            <option value="">All types</option>
-            {Object.entries(labels).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Processing status"
-            value={filter.status ?? ""}
-            onChange={(e) => change({ status: e.target.value })}
-          >
-            <option value="">All statuses</option>
-            {[
-              "Pending",
-              "Queued",
-              "Processing",
-              "Extracting",
-              "Chunking",
-              "Embedding",
-              "Indexing",
-              "Ready",
-              "Failed",
-              "Deleting",
-              "Deleted",
-            ].map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-          <button aria-expanded={expanded} onClick={() => expand(!expanded)}>
-            <SlidersHorizontal size={15} />
-            Filters{range || filter.visibility ? " •" : ""}
-          </button>
-          <button className={styles.link} onClick={() => switchTab(0)}>
-            Clear filters
-          </button>
-          {expanded && (
-            <div className={styles.advanced}>
-              <select
-                aria-label="Visibility"
-                value={filter.visibility ?? ""}
-                onChange={(e) => change({ visibility: e.target.value })}
-              >
-                <option value="">All visibility</option>
-                {["Active", "Inactive", "Archived", "Expired"].map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
-              <select
-                aria-label="Date field"
-                value={filter.date_field ?? "created_at"}
-                onChange={(e) => change({ date_field: e.target.value })}
-              >
-                {Object.entries(dateFields).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Date range"
-                value={range}
-                onChange={(e) => {
-                  setRange(e.target.value);
-                  change(dates(e.target.value));
-                }}
-              >
-                <option value="">All dates</option>
-                {ranges.map((r) => (
-                  <option key={r}>{r}</option>
-                ))}
-              </select>
-              {range && (
-                <>
-                  <label>
-                    From
-                    <input
-                      type="date"
-                      value={filter.start ?? ""}
-                      onChange={(e) => {
-                        setRange(ranges[7]);
-                        change({ start: e.target.value });
-                      }}
-                    />
-                  </label>
-                  <label>
-                    Through
-                    <input
-                      type="date"
-                      value={filter.end ?? ""}
-                      onChange={(e) => {
-                        setRange(ranges[7]);
-                        change({ end: e.target.value });
-                      }}
-                    />
-                  </label>
-                </>
-              )}
-            </div>
+          {summary && (
+            <p>
+              {summary.ai_requests.toLocaleString()} AI requests ·{" "}
+              {summary.ai_tokens.toLocaleString()} tokens ·{" "}
+              {cost(summary.ai_cost)}
+            </p>
           )}
-        </section>
-      )}
-      {notice && <p role="status">{notice}</p>}
-      {failure && !modal && <p role="alert">{failure}</p>}
-      {incomplete ? (
-        <p role="status">
-          Choose a start and end date to see matching records.
-        </p>
-      ) : invalid ? (
-        <p role="alert">End date must be on or after the start date.</p>
-      ) : loadError ? (
-        <div role="alert">
-          {loadError} <button onClick={refresh}>Retry</button>
         </div>
-      ) : loading || !data ? (
-        <p role="status">Loading knowledge…</p>
-      ) : !total ? (
-        <section className={styles.empty}>
-          <Library />
-          {empty && tab === 0 && !filter.q ? (
-            <>
-              <h2>Your knowledge base is empty</h2>
-              <p>
-                Upload documents or add frequently asked questions to help your
-                AI assistant provide accurate answers.
-              </p>
-              <div className={styles.actions}>
-                <button
-                  className={styles.primary}
-                  onClick={() => editor("DOCUMENT")}
-                >
-                  <Upload size={16} />
-                  Upload Documents
-                </button>
-                <button onClick={() => editor("MANUAL_FAQ")}>Add FAQs</button>
-              </div>
-            </>
-          ) : (
-            <>
-              <h2>
-                {history ? "No processing jobs yet" : "No matching knowledge"}
-              </h2>
-              {!history && (
-                <button onClick={() => switchTab(0)}>Clear filters</button>
-              )}
-            </>
-          )}
-        </section>
-      ) : (
-        <>
-          {!!count && !history && (
-            <div className={styles.selection}>
-              <strong>{count} selected</strong>
-              {!all && count < total && (
-                <button onClick={() => setAll(true)}>
-                  Select all {total} matching
-                </button>
-              )}
-              <button onClick={clear}>Deselect</button>
-              <select
-                aria-label="Bulk actions"
-                value=""
-                onChange={(e) => prepare(e.target.value as Action)}
-              >
-                <option value="" disabled>
-                  Bulk actions
+        <div className={styles.tabs}>
+          {tabs.map((label, i) => (
+            <button
+              key={label}
+              aria-pressed={tab === i}
+              onClick={() => switchTab(i)}
+            >
+              {label}
+              {i === 4 && !!summary?.pending && " (" + summary.pending + ")"}
+            </button>
+          ))}
+        </div>
+        {!history && (
+          <section className={styles.tools}>
+            <label className={styles.search}>
+              <Search size={17} />
+              <input
+                aria-label="Search knowledge"
+                type="search"
+                placeholder="Search knowledge"
+                value={query}
+                maxLength={160}
+                onChange={(e) => {
+                  reset();
+                  setQuery(e.target.value);
+                }}
+              />
+            </label>
+            <select
+              aria-label="Knowledge type"
+              value={filter.knowledge_type ?? ""}
+              onChange={(e) => {
+                setTab(Math.max(0, types.indexOf(e.target.value)));
+                change({ knowledge_type: e.target.value });
+              }}
+            >
+              <option value="">All types</option>
+              {Object.entries(labels).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
                 </option>
-                {actions.map((a) => (
-                  <option key={a}>{a}</option>
-                ))}
-              </select>
-            </div>
-          )}
-          <div className={styles.table}>
-            {history ? (
-              <table>
-                <thead>
-                  <tr>
-                    {[
-                      "Knowledge name",
-                      "Operation",
-                      "Status",
-                      "Chunks",
-                      "Queued on",
-                      "Details",
-                    ].map((v) => (
-                      <th key={v}>{v}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {jobs?.items.map((j) => (
-                    <tr key={j.id}>
-                      <td>{j.title}</td>
-                      <td>{j.operation}</td>
-                      <td>
-                        <Badge value={j.status} />
-                      </td>
-                      <td>
-                        {j.total_chunks
-                          ? j.processed_chunks + " / " + j.total_chunks
-                          : "—"}
-                      </td>
-                      <td>{new Date(j.created_at).toLocaleString()}</td>
-                      <td>
-                        {j.error}
-                        {j.retry_count > 0 && " · Retries " + j.retry_count}
-                        {j.status === "Failed" &&
-                          (!j.deleted || j.operation === "Delete") && (
-                            <button
-                              onClick={() => process(j.source_id, "retry")}
-                            >
-                              Retry
-                            </button>
-                          )}
-                      </td>
-                    </tr>
+              ))}
+            </select>
+            <select
+              aria-label="Processing status"
+              value={filter.status ?? ""}
+              onChange={(e) => change({ status: e.target.value })}
+            >
+              <option value="">All statuses</option>
+              {[
+                "Pending",
+                "Queued",
+                "Processing",
+                "Extracting",
+                "Chunking",
+                "Embedding",
+                "Indexing",
+                "Ready",
+                "Failed",
+                "Deleting",
+                "Deleted",
+              ].map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+            <button aria-expanded={expanded} onClick={() => expand(!expanded)}>
+              <SlidersHorizontal size={15} />
+              Filters{range || filter.visibility ? " •" : ""}
+            </button>
+            <button className={styles.link} onClick={() => switchTab(0)}>
+              Clear filters
+            </button>
+            {expanded && (
+              <div className={styles.advanced}>
+                <select
+                  aria-label="Visibility"
+                  value={filter.visibility ?? ""}
+                  onChange={(e) => change({ visibility: e.target.value })}
+                >
+                  <option value="">All visibility</option>
+                  {["Active", "Inactive", "Archived", "Expired"].map((v) => (
+                    <option key={v}>{v}</option>
                   ))}
-                </tbody>
-              </table>
-            ) : (
-              <table>
-                <thead>
-                  <tr>
-                    <th>
+                </select>
+                <select
+                  aria-label="Date field"
+                  value={filter.date_field ?? "created_at"}
+                  onChange={(e) => change({ date_field: e.target.value })}
+                >
+                  {Object.entries(dateFields).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Date range"
+                  value={range}
+                  onChange={(e) => {
+                    setRange(e.target.value);
+                    change(dates(e.target.value));
+                  }}
+                >
+                  <option value="">All dates</option>
+                  {ranges.map((r) => (
+                    <option key={r}>{r}</option>
+                  ))}
+                </select>
+                {range && (
+                  <>
+                    <label>
+                      From
                       <input
-                        aria-label="Select page"
-                        type="checkbox"
-                        checked={checked}
-                        disabled={!visible.length}
-                        onChange={(e) =>
-                          toggle(
-                            visible.map((s) => s.id),
-                            e.target.checked,
-                          )
-                        }
+                        type="date"
+                        value={filter.start ?? ""}
+                        onChange={(e) => {
+                          setRange(ranges[7]);
+                          change({ start: e.target.value });
+                        }}
                       />
-                    </th>
-                    {[
-                      ["Knowledge Name", "title"],
-                      ["Type", ""],
-                      ["Chunks", "total_chunks"],
-                      ["Status", ""],
-                      ["Added On", "created_at"],
-                      ["Last Updated", "updated_at"],
-                      ["Actions", ""],
-                    ].map(([label, key]) => (
-                      <th key={label}>
-                        {key ? (
-                          <button
-                            onClick={() => {
-                              setSort(key);
-                              setDirection(
-                                sort === key && direction === "desc"
-                                  ? "asc"
-                                  : "desc",
-                              );
-                              setPage(1);
-                            }}
-                          >
-                            {label}
-                            {sort === key &&
-                              (direction === "asc" ? " ↑" : " ↓")}
-                          </button>
-                        ) : (
-                          label
-                        )}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {result?.items.map((row) => {
-                    const Icon = icons[row.knowledge_type],
-                      ready = ["Ready", "Failed"].includes(
-                        row.processing_status,
-                      );
-                    return (
-                      <tr key={row.id}>
+                    </label>
+                    <label>
+                      Through
+                      <input
+                        type="date"
+                        value={filter.end ?? ""}
+                        onChange={(e) => {
+                          setRange(ranges[7]);
+                          change({ end: e.target.value });
+                        }}
+                      />
+                    </label>
+                  </>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+        {notice && <p role="status">{notice}</p>}
+        {failure && !modal && <p role="alert">{failure}</p>}
+        {incomplete ? (
+          <p role="status">
+            Choose a start and end date to see matching records.
+          </p>
+        ) : invalid ? (
+          <p role="alert">End date must be on or after the start date.</p>
+        ) : loadError ? (
+          <div role="alert">
+            {loadError} <button onClick={refresh}>Retry</button>
+          </div>
+        ) : loading || !data ? (
+          <p role="status">Loading knowledge…</p>
+        ) : !total ? (
+          <section className={styles.empty}>
+            <Library />
+            {empty && tab === 0 && !filter.q ? (
+              <>
+                <h2>Your knowledge base is empty</h2>
+                <p>
+                  Upload documents or add frequently asked questions to help your
+                  AI assistant provide accurate answers.
+                </p>
+                <div className={styles.actions}>
+                  <button
+                    className={styles.primary}
+                    onClick={() => editor("DOCUMENT")}
+                  >
+                    <Upload size={16} />
+                    Upload Documents
+                  </button>
+                  <button onClick={() => editor("MANUAL_FAQ")}>Add FAQs</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h2>
+                  {history ? "No processing jobs yet" : "No matching knowledge"}
+                </h2>
+                {!history && (
+                  <button onClick={() => switchTab(0)}>Clear filters</button>
+                )}
+              </>
+            )}
+          </section>
+        ) : (
+          <>
+            {!!count && !history && (
+              <div className={styles.selection}>
+                <strong>{count} selected</strong>
+                {!all && count < total && (
+                  <button onClick={() => setAll(true)}>
+                    Select all {total} matching
+                  </button>
+                )}
+                <button onClick={clear}>Deselect</button>
+                <select
+                  aria-label="Bulk actions"
+                  value=""
+                  onChange={(e) => prepare(e.target.value as Action)}
+                >
+                  <option value="" disabled>
+                    Bulk actions
+                  </option>
+                  {actions.map((a) => (
+                    <option key={a}>{a}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <div className={styles.table}>
+              {history ? (
+                <table>
+                  <thead>
+                    <tr>
+                      {[
+                        "Knowledge name",
+                        "Operation",
+                        "Status",
+                        "Chunks",
+                        "Queued on",
+                        "Details",
+                      ].map((v) => (
+                        <th key={v}>{v}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {jobs?.items.map((j) => (
+                      <tr key={j.id}>
+                        <td>{j.title}</td>
+                        <td>{j.operation}</td>
                         <td>
-                          <input
-                            type="checkbox"
-                            aria-label={"Select " + row.title}
-                            checked={all || selected.includes(row.id)}
-                            disabled={!!row.deleted_at}
-                            onChange={(e) => toggle([row.id], e.target.checked)}
-                          />
+                          <Badge value={j.status} />
                         </td>
                         <td>
-                          <button
-                            className={styles.name}
-                            disabled={!!row.deleted_at}
-                            onClick={() => view(row)}
-                          >
-                            <Icon size={17} />
-                            <span>{row.title}</span>
-                          </button>
+                          {j.total_chunks
+                            ? j.processed_chunks + " / " + j.total_chunks
+                            : "—"}
                         </td>
-                        <td>{labels[row.knowledge_type]}</td>
-                        <td data-label="Chunks">{row.total_chunks}</td>
+                        <td>{new Date(j.created_at).toLocaleString()}</td>
                         <td>
-                          <Badge value={row.processing_status} />
-                          {row.visibility_status !== "Active" && (
-                            <Badge value={row.visibility_status} />
-                          )}
-                        </td>
-                        <td data-label="Added">
-                          {displayDate(row.created_at)}
-                        </td>
-                        <td data-label="Updated">
-                          {displayDate(row.updated_at)}
-                        </td>
-                        <td>
-                          {!row.deleted_at && (
-                            <Menu
-                              name={"Actions for " + row.title}
-                              label={<MoreHorizontal size={19} />}
-                            >
-                              <button onClick={() => view(row)}>View</button>
+                          {j.error}
+                          {j.retry_count > 0 && " · Retries " + j.retry_count}
+                          {j.status === "Failed" &&
+                            (!j.deleted || j.operation === "Delete") && (
                               <button
-                                disabled={!ready}
-                                onClick={() => revise(row)}
+                                onClick={() => process(j.source_id, "retry")}
                               >
-                                {row.knowledge_type === "DOCUMENT"
-                                  ? "Replace"
-                                  : "Edit"}
+                                Retry
                               </button>
-                              {row.processing_status === "Failed" && (
-                                <button
-                                  onClick={() => process(row.id, "retry")}
-                                >
-                                  Retry
-                                </button>
-                              )}
-                              <button
-                                disabled={!ready}
-                                onClick={() => process(row.id, "reindex")}
-                              >
-                                <RefreshCw />
-                                Reindex
-                              </button>
-                              {actions
-                                .filter(
-                                  (a) =>
-                                    a !==
-                                      (row.visibility_status === "Active"
-                                        ? "Activate"
-                                        : "Deactivate") &&
-                                    a !== "Update validity" &&
-                                    a !== "Reindex",
-                                )
-                                .map((a) => (
-                                  <button
-                                    key={a}
-                                    disabled={
-                                      a !== "Delete" &&
-                                      (!ready || !row.current_version)
-                                    }
-                                    onClick={() => prepare(a, row.id)}
-                                  >
-                                    {a}
-                                  </button>
-                                ))}
-                            </Menu>
-                          )}
+                            )}
                         </td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-          </div>
-          <div className={styles.line}>
-            <span>{total.toLocaleString()} results</span>
-            <div className={styles.actions}>
-              <button
-                aria-label="Previous page"
-                disabled={page <= 1}
-                onClick={() => setPage(page - 1)}
-              >
-                <ChevronLeft size={16} />
-              </button>
-              Page {page} of {Math.ceil(total / pageSize)}
-              <button
-                aria-label="Next page"
-                disabled={page * pageSize >= total}
-                onClick={() => setPage(page + 1)}
-              >
-                <ChevronRight size={16} />
-              </button>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th>
+                        <input
+                          aria-label="Select page"
+                          type="checkbox"
+                          checked={checked}
+                          disabled={!visible.length}
+                          onChange={(e) =>
+                            toggle(
+                              visible.map((s) => s.id),
+                              e.target.checked,
+                            )
+                          }
+                        />
+                      </th>
+                      {[
+                        ["Knowledge Name", "title"],
+                        ["Type", ""],
+                        ["Chunks", "total_chunks"],
+                        ["Status", ""],
+                        ["Added On", "created_at"],
+                        ["Last Updated", "updated_at"],
+                        ["Actions", ""],
+                      ].map(([label, key]) => (
+                        <th
+                          key={label}
+                          aria-sort={
+                            sort === key
+                              ? direction === "asc" ? "ascending" : "descending"
+                              : undefined
+                          }
+                        >
+                          {key ? (
+                            <button
+                              onClick={() => {
+                                setSort(key);
+                                setDirection(
+                                  sort === key && direction === "desc"
+                                    ? "asc"
+                                    : "desc",
+                                );
+                                setPage(1);
+                              }}
+                            >
+                              {label}
+                              {sort === key &&
+                                (direction === "asc" ? " ↑" : " ↓")}
+                            </button>
+                          ) : (
+                            label
+                          )}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {result?.items.map((row) => {
+                      const Icon = icons[row.knowledge_type],
+                        ready = ["Ready", "Failed"].includes(
+                          row.processing_status,
+                        );
+                      return (
+                        <tr key={row.id}>
+                          <td>
+                            <input
+                              type="checkbox"
+                              aria-label={"Select " + row.title}
+                              checked={all || selected.includes(row.id)}
+                              disabled={!!row.deleted_at}
+                              onChange={(e) => toggle([row.id], e.target.checked)}
+                            />
+                          </td>
+                          <td>
+                            <button
+                              className={styles.name}
+                              disabled={!!row.deleted_at}
+                              onClick={() => view(row)}
+                            >
+                              <Icon size={17} />
+                              <span>{row.title}</span>
+                            </button>
+                          </td>
+                          <td>{labels[row.knowledge_type]}</td>
+                          <td data-label="Chunks">{row.total_chunks}</td>
+                          <td>
+                            <Badge value={row.processing_status} />
+                            {row.visibility_status !== "Active" && (
+                              <Badge value={row.visibility_status} />
+                            )}
+                          </td>
+                          <td data-label="Added">
+                            {displayDate(row.created_at)}
+                          </td>
+                          <td data-label="Updated">
+                            {displayDate(row.updated_at)}
+                          </td>
+                          <td>
+                            {!row.deleted_at && (
+                              <Menu
+                                name={"Actions for " + row.title}
+                                label={<MoreHorizontal size={19} />}
+                              >
+                                <button onClick={() => view(row)}>View</button>
+                                <button
+                                  disabled={!ready}
+                                  onClick={() => revise(row)}
+                                >
+                                  {row.knowledge_type === "DOCUMENT"
+                                    ? "Replace"
+                                    : "Edit"}
+                                </button>
+                                {row.processing_status === "Failed" && (
+                                  <button
+                                    onClick={() => process(row.id, "retry")}
+                                  >
+                                    Retry
+                                  </button>
+                                )}
+                                <button
+                                  disabled={!ready}
+                                  onClick={() => process(row.id, "reindex")}
+                                >
+                                  <RefreshCw />
+                                  Reindex
+                                </button>
+                                {actions
+                                  .filter(
+                                    (a) =>
+                                      a !==
+                                        (row.visibility_status === "Active"
+                                          ? "Activate"
+                                          : "Deactivate") &&
+                                      a !== "Update validity" &&
+                                      a !== "Reindex",
+                                  )
+                                  .map((a) => (
+                                    <button
+                                      key={a}
+                                      disabled={
+                                        a !== "Delete" &&
+                                        (!ready || !row.current_version)
+                                      }
+                                      onClick={() => prepare(a, row.id)}
+                                    >
+                                      {a}
+                                    </button>
+                                  ))}
+                              </Menu>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
             </div>
-          </div>
-        </>
-      )}
+            <div className={styles.line}>
+              <span>{total.toLocaleString()} results</span>
+              <div className={styles.actions}>
+                <button
+                  aria-label="Previous page"
+                  disabled={page <= 1}
+                  onClick={() => setPage(page - 1)}
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                Page {page} of {Math.ceil(total / pageSize)}
+                <button
+                  aria-label="Next page"
+                  disabled={page * pageSize >= total}
+                  onClick={() => setPage(page + 1)}
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </section>
       {modal?.mode === "editor" && summary && (
         <Editor
           path={path}

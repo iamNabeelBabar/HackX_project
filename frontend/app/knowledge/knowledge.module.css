@@ -134,6 +134,127 @@
 .header p {
   margin-top: 5px;
 }
+.libraryPanel {
+  display: contents;
+}
+.base[data-workspace="organization"] {
+  --line: #dce3ed;
+  --muted: #526078;
+  --ink: #15243c;
+  --accent: #c44508;
+}
+.base[data-workspace="organization"] .header h1 {
+  font-size: clamp(21px, 2.25cqw, 25px);
+  font-weight: 600;
+  letter-spacing: -.035em;
+}
+.base[data-workspace="organization"] .header p {
+  font-size: 14px;
+}
+.base[data-workspace="organization"] .libraryPanel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  padding: clamp(12px, 1.45cqw, 20px);
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  box-shadow: 0 3px 12px #172c4d05;
+}
+.base[data-workspace="organization"] :is(.header > .actions, .tools) > :is(select, button:not(.link)),
+.base[data-workspace="organization"] .search input {
+  border-color: #cfd8e5;
+  box-shadow: 0 1px 2px #172c4d0a;
+  font-weight: 500;
+}
+.base[data-workspace="organization"] :is(.header, .libraryPanel > .line) .primary {
+  background: #07833d;
+  border-color: transparent;
+  font-weight: 550;
+  padding-inline: 15px;
+}
+.base[data-workspace="organization"] :is(.header, .libraryPanel > .line) .primary:hover {
+  background: #086833;
+}
+.base[data-workspace="organization"] .metrics article {
+  border-radius: 14px;
+  padding: clamp(13px, 1.55cqw, 21px);
+  gap: 12px;
+}
+.base[data-workspace="organization"] .metrics p {
+  color: #38465e;
+}
+.base[data-workspace="organization"] .metrics strong {
+  font-weight: 600;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.base[data-workspace="organization"] .metrics article:last-child strong {
+  font-size: 20px;
+  margin-bottom: 3px;
+}
+.base[data-workspace="organization"] .line {
+  font-size: 13px;
+  color: var(--muted);
+}
+.base[data-workspace="organization"] .tabs button {
+  min-height: 38px;
+  padding-block: 4px 10px;
+  font-weight: 500;
+  font-size: 14px;
+}
+.base[data-workspace="organization"] .tabs button[aria-pressed="true"] {
+  font-weight: 600;
+}
+.base[data-workspace="organization"] .table {
+  border-radius: 10px;
+  box-shadow: none;
+}
+.base[data-workspace="organization"] .table th {
+  background: #f2f5fa;
+  font-weight: 550;
+  color: #435169;
+  padding-block: 7px;
+  border-radius: 0;
+}
+.base[data-workspace="organization"] .table th:first-child { border-top-left-radius: 10px; }
+.base[data-workspace="organization"] .table th:last-child { border-top-right-radius: 10px; }
+.base[data-workspace="organization"] .table .name {
+  font-weight: 550;
+  gap: 10px;
+  line-height: 1.45;
+}
+.base[data-workspace="organization"] .badge[data-state="Ready"] {
+  color: #076a36;
+  background: #def6e9;
+}
+@container (min-width: 861px) {
+  .base[data-workspace="organization"] .table td[data-label] { white-space: nowrap; }
+  .base[data-workspace="organization"] .table td:has(.menu) { text-align: center; }
+  .base[data-workspace="organization"] .tools > select { max-width: 155px; }
+}
+@container (max-width: 860px) {
+  .base[data-workspace="organization"] .tools .search { flex-basis: 100%; }
+  .base[data-workspace="organization"] .tools > select { flex: 1; min-width: 0; }
+  .base[data-workspace="organization"] .header .actions { width: 100%; }
+  .base[data-workspace="organization"] .header .bot { flex: 1; }
+}
+@container (max-width: 560px) {
+  .base[data-workspace="organization"] .header .bot { flex-basis: 100%; }
+  .base[data-workspace="organization"] .header .actions > :is(button, details) { flex: 1; }
+  .base[data-workspace="organization"] .header .actions summary { width: 100%; padding-inline: 5px; gap: 4px; }
+  .base[data-workspace="organization"] .header .actions > button { padding-inline: 5px; }
+  .base[data-workspace="organization"] .metrics article { gap: 6px; padding: 12px; }
+  .base[data-workspace="organization"] .metrics strong { font-size: 20px; }
+  .base[data-workspace="organization"] .metrics article:last-child strong { font-size: 17px; }
+  .base[data-workspace="organization"] .tools > select { flex-basis: calc(50% - 5px); }
+  .base[data-workspace="organization"] .tabs button { font-size: 13px; padding-block: 6px; }
+  .base[data-workspace="organization"] .libraryPanel > .line:first-child .primary { width: 100%; }
+}
+@container (max-width: 330px) {
+  .base[data-workspace="organization"] .header .actions summary svg:last-child { display: none; }
+  .base[data-workspace="organization"] .header .actions summary svg:first-child { flex: none; }
+}
 .base .bot {
   width: 190px;
 }

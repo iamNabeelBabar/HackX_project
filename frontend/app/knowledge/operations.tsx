@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BookOpen, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, Bot as BotIcon, BookOpen, Check, Copy, Ellipsis, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import { api, message } from "../api-client";
 import { useResource } from "../account";
 import { root, type Bot } from "./client";
@@ -9,6 +9,7 @@ import Instructions from "./instructions";
 import Playground from "./playground";
 
 type Workspace = "organization" | "individual";
+type BotSummary = Bot & { status?: string };
 export type Summary = {
   chatbots: number;
   active: number;
@@ -355,6 +356,59 @@ function Queue({ bot, rejected }: { bot: string; rejected: boolean }) {
   );
 }
 
+function AdminBot({ bot, open }: { bot: BotSummary; open: () => void }) {
+  const [feedback, notify] = useState("");
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(bot.id);
+      notify("ID copied");
+    } catch {
+      notify("Select the ID to copy it manually.");
+    }
+  }
+  return (
+    <article className={s.botCard}>
+      <span className={s.botIcon}><BotIcon size={30} aria-hidden /></span>
+      <div className={s.botInfo}>
+        <div className={s.botTitle}>
+          <h2>{bot.name}</h2>
+          {bot.status && (
+            <span data-status={bot.status}>{label(bot.status)}</span>
+          )}
+        </div>
+        <div className={s.botId}>
+          <span>Chatbot ID: {bot.id}</span>
+          <button onClick={copy} aria-label={"Copy ID for " + bot.name} title="Copy chatbot ID">
+            {feedback === "ID copied" ? <Check size={15} /> : <Copy size={15} />}
+          </button>
+        </div>
+        <small role="status">{feedback}</small>
+      </div>
+      <button className={s.configure} onClick={open}>
+        Configure, test &amp; publish <ArrowRight size={17} />
+      </button>
+      <details
+        className={s.botMenu}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.currentTarget.open = false;
+            e.currentTarget.querySelector("summary")?.focus();
+          }
+        }}
+      >
+        <summary aria-label={"More actions for " + bot.name}><Ellipsis size={20} /></summary>
+        <div>
+          <a href="#knowledge">Knowledge Base</a>
+          <a href="#permissions">Chatbot Permissions</a>
+        </div>
+      </details>
+    </article>
+  );
+}
+
 export function Operations({
   workspace,
   view,
@@ -362,8 +416,9 @@ export function Operations({
   workspace: Workspace;
   view: "questions" | "rejected" | "chatbots" | "instructions";
 }) {
-  const own = useResource<Bot[]>(root + "?workspace=" + workspace);
-  const assigned = useResource<Bot[]>("api/v1/assigned-chatbots");
+  const own = useResource<BotSummary[]>(root + "?workspace=" + workspace);
+  const assigned = useResource<BotSummary[]>("api/v1/assigned-chatbots");
+  const adminList = workspace === "organization" && view === "chatbots";
   const [selected, choose] = useState("");
   const bots = [
     ...(own.data ?? []),
@@ -390,7 +445,12 @@ export function Operations({
     );
   return (
     <div className={kit.base}>
-      <h1>
+      {adminList ? (
+        <div className={s.botHeading}>
+          <h1>My Chatbots {own.data && assigned.data && <span>{bots.length}</span>}</h1>
+          <p>Manage, test, and publish your organization’s chatbots.</p>
+        </div>
+      ) : <h1>
         {view === "instructions"
           ? "Chatbot Instructions"
           : view === "questions"
@@ -398,7 +458,7 @@ export function Operations({
             : view === "rejected"
               ? "Rejected Questions"
               : "My Chatbots"}
-      </h1>
+      </h1>}
       {own.error || assigned.error ? (
         <div role="alert">
           {own.error || assigned.error}{" "}
@@ -417,6 +477,8 @@ export function Operations({
         <p>Create a chatbot in Knowledge Base to get started.</p>
       ) : view === "instructions" ? (
         <Instructions bots={bots} />
+      ) : adminList ? (
+        bots.map((b) => <AdminBot key={b.id} bot={b} open={() => choose(b.id)} />)
       ) : view === "chatbots" ? (
         bots.map((b) => (
           <article className={s.item} key={b.id}>

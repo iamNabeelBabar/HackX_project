@@ -16,7 +16,7 @@ from app.schemas.governance import (
     PolicyOut,
     PolicyPatch,
 )
-from app.schemas.knowledge import BotOut
+from app.schemas.knowledge import BotSummary
 from app.services import governance as service
 
 router = APIRouter(prefix="/api/v1", tags=["Governance"])
@@ -40,7 +40,7 @@ def assign(chatbot_id: UUID, data: Assignment, db: DB, user: Current):
     service.assign(db, user, chatbot_id, data.user_id)
 
 
-@router.get("/assigned-chatbots", response_model=list[BotOut])
+@router.get("/assigned-chatbots", response_model=list[BotSummary])
 def assignments(db: DB, user: Current, offset: int = Query(0, ge=0)):
     return db.scalars(
         select(Chatbot)

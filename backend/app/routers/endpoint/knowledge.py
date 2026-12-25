@@ -29,7 +29,7 @@ ListQuery = Annotated[schema.Listing, Query()]
 kinds = {"documents": "DOCUMENT", "faqs": "MANUAL_FAQ", "texts": "MANUAL_TEXT"}
 
 
-@router.get("", response_model=list[schema.BotOut])
+@router.get("", response_model=list[schema.BotSummary])
 def bots(
     db: DB,
     user: Current,

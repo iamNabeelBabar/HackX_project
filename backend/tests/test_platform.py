@@ -50,6 +50,8 @@ def published_bot(kb, monkeypatch):
         )
     )
     public = API + "/shared/" + ok(c.get(bot + "/publication"))["public_id"]
+    listed = ok(c.get(API + "/chatbots"))
+    assert next(b for b in listed if b["id"] == bot.split("/")[-1])["status"] == "PUBLISHED"
     stub = SimpleNamespace(failure=False, calls=[], safe=True)
 
     def model(schema, limit, model_name):

@@ -150,7 +150,17 @@ body:has(nextjs-portal) .admin nav {padding-bottom:60px}
 }
 @media(max-width:480px){.admin .review {gap:8px;padding:12px}.admin .review .glyph {width:30px;height:30px}}
 .admin #analytics {font-variant-numeric:tabular-nums}
-.admin.organization-analytics {--link:#04694d;--green:#047857;min-height:0}
+.admin.organization-analytics {--link:#04694d;--green:#047857;min-height:0;background:transparent}
+.admin.organization-analytics #analytics {gap:16px}
+.admin.organization-analytics #analytics .panel {border-color:#e0e5ed;box-shadow:0 2px 6px #172c4d05;border-radius:14px}
+.admin.organization-analytics #analytics h2 {font-size:16px;font-weight:550}
+.admin.organization-analytics #analytics .hero-grid h2 {font-size:17px}
+.admin.organization-analytics #analytics article>p,
+.admin.organization-analytics #analytics :is(.stat,.distribution,.review .link) {font-size:13px}
+.admin.organization-analytics #analytics .review {font-size:14px;font-weight:500}
+.admin.organization-analytics #analytics .review strong {font-size:25px;font-weight:550}
+.admin.organization-analytics #analytics :is(.stat strong,.distribution b) {font-size:19px;font-weight:550}
+.admin.organization-analytics #analytics :is(.stat p,.recharts-cartesian-axis-tick-value) {font-size:12px}
 .admin.organization-analytics .review {background:#effaf5}
 .admin.organization-analytics .review:last-child {background:#eef9f6}
 .admin.organization-analytics .platform-details dd {color:var(--link)}
