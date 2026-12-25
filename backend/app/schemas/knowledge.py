@@ -83,12 +83,15 @@ class DocumentInput(Entry):
     title: Title | None = None
 
 
-class AnswerInput(Input):
+class QuestionInput(Input):
     question: Annotated[
         str,
         Field(min_length=1, max_length=settings.faq_question_limit),
         AfterValidator(plain),
     ]
+
+
+class AnswerInput(QuestionInput):
     answer: Annotated[
         str,
         Field(min_length=1, max_length=settings.faq_answer_limit),

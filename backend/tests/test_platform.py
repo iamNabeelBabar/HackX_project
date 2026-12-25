@@ -9,7 +9,7 @@ from app.core.config import settings
 from app.main import app
 from app.models.knowledge import Job, Source
 from app.schemas.chat import AnswerValidation, EvaluatedDraft, QueryClassification
-from app.schemas.platform import ReviewedAnswer
+from app.schemas.platform import ReplyCheck, ReviewedAnswer
 from app.services import faq_validation, mail
 from tests.test_chat import classification, fake_search
 from tests.test_knowledge import add
@@ -51,8 +51,13 @@ def published_bot(kb, monkeypatch):
     )
     public = API + "/shared/" + ok(c.get(bot + "/publication"))["public_id"]
     listed = ok(c.get(API + "/chatbots"))
-    assert next(b for b in listed if b["id"] == bot.split("/")[-1])["status"] == "PUBLISHED"
-    stub = SimpleNamespace(failure=False, calls=[], safe=True)
+    assert (
+        next(b for b in listed if b["id"] == bot.split("/")[-1])["status"]
+        == "PUBLISHED"
+    )
+    stub = SimpleNamespace(
+        failure=False, calls=[], safe=True, relevant=True, rewrite=None
+    )
 
     def model(schema, limit, model_name):
         def invoke(messages):
@@ -88,9 +93,14 @@ def published_bot(kb, monkeypatch):
                     if found
                     else None,
                 )
+            elif schema is ReplyCheck:
+                parsed = schema(safe=stub.safe, relevant=stub.relevant)
             elif schema is ReviewedAnswer:
                 parsed = schema(
-                    answer=data["answer"], safe=stub.safe, relevant=True, faithful=True
+                    answer=stub.rewrite or data["answer"],
+                    safe=stub.safe,
+                    relevant=stub.relevant,
+                    faithful=True,
                 )
             else:
                 assert schema is AnswerValidation
@@ -241,6 +251,129 @@ def test_policy_wait(kb, published_bot, action, status):
         )
 
 
+def test_inbox_counts_and_drafts(kb, published_bot):
+    bot, public, stub = published_bot
+    inbox = bot + "/unanswered?inbox=true"
+    visitor = guest()
+    assert visitor.get(inbox).status_code == 401
+    for question in ("Any special hours?", "ANY SPECIAL HOURS?", "Weekend hours?"):
+        ok(ask(visitor, start(visitor, public), question))
+    result = ok(kb.c.get(inbox + "&order=frequent"))
+    assert result["open"] == 3
+    first, second, third = result["items"]
+    assert [first["asked"], second["asked"], third["asked"]] == [2, 2, 1]
+    endpoint = bot + "/unanswered/" + first["id"]
+    body = {"question": "Opening times?", "answer": "Sunday", "action": "SAVE"}
+    ok(kb.c.post(endpoint, json=body))
+    stub.failure = True
+    assert kb.c.post(endpoint, json=body | {"action": "PUBLISH"}).status_code == 503
+    page = ok(kb.c.get(inbox + "&search=opening"))
+    assert page["open"] == 1 and page["items"][0]["answer"] == "Sunday"
+    stub.failure = False
+    ok(kb.c.post(endpoint, json=body | {"action": "PRIVATE"}))
+    page = ok(kb.c.get(inbox + "&closed=true"))
+    assert page["open"] == 2 and page["resolved"] == 1
+    assert page["items"][0]["status"] == "PRIVATE"
+    assert ok(ask(visitor, start(visitor, public)))["response_type"] == "FALLBACK"
+
+
+def test_concise_review_and_rewrite_protection(kb, published_bot):
+    bot, public, stub = published_bot
+    visitor = guest()
+    path = start(visitor, public)
+    question = "What is the semester fee for BS AI?"
+    ok(ask(visitor, path, question))
+    gap = ok(kb.c.get(bot + "/unanswered"))[0]
+    endpoint = bot + "/unanswered/" + gap["id"]
+    body = {
+        "question": question,
+        "answer": "Rs. 85,000 per semester.",
+        "action": "PUBLISH",
+    }
+    stub.rewrite = "The semester fee is Rs. 95,000."
+    response = kb.c.post(endpoint, json=body | {"action": "IMPROVE"})
+    assert response.status_code == 422 and "changed a fact" in response.json()["detail"]
+    stub.relevant = False
+    response = kb.c.post(endpoint, json=body | {"answer": "Sunday"})
+    assert (
+        response.status_code == 422 and "original question" in response.json()["detail"]
+    )
+    stub.relevant = True
+    result = ok(kb.c.post(endpoint, json=body))
+    assert stub.calls[-1] is ReplyCheck
+    assert result["status"] == "INDEXING" and result["answer"] == body["answer"]
+    kb.work()
+    assert ok(visitor.get(path))[-1]["content"] == body["answer"]
+
+
+def test_delete_open_question(kb, published_bot):
+    bot, public, _ = published_bot
+    visitor = guest()
+    path = start(visitor, public)
+    ok(ask(visitor, path))
+    queue = bot + "/unanswered"
+    gap = ok(kb.c.get(queue))[0]
+    endpoint = queue + "/" + gap["id"]
+    original = ok(visitor.get(path))
+    draft = {"action": "SAVE", "question": "Which day?", "answer": ""}
+    assert ok(kb.c.post(endpoint, json=draft))["question"] == "Which day?"
+    assert kb.c.post(endpoint, json=draft | {"action": "PUBLISH"}).status_code == 422
+    assert visitor.delete(endpoint + "?status=OPEN").status_code == 401
+    assert kb.c.delete(endpoint + "?status=RESOLVED").status_code == 409
+    ok(kb.c.delete(endpoint + "?status=OPEN"))
+    assert kb.c.delete(endpoint + "?status=OPEN").status_code == 404
+    assert not ok(kb.c.get(queue))
+    assert [m["content"] for m in ok(visitor.get(path))] == [
+        m["content"] for m in original
+    ]
+
+
+def test_revise_and_delete_published(kb, published_bot):
+    bot, public, stub = published_bot
+    visitor = guest()
+    path = start(visitor, public)
+    ok(ask(visitor, path))
+    queue = bot + "/unanswered"
+    gap = ok(kb.c.get(queue))[0]
+    endpoint = queue + "/" + gap["id"]
+    body = {"question": gap["question"], "answer": "Saturday"}
+    assert kb.c.patch(endpoint, json=body).status_code == 409
+    published = ok(kb.c.post(endpoint, json=body | {"action": "PUBLISH"}))
+    assert kb.c.delete(endpoint + "?status=INDEXING").status_code == 409
+    kb.work()
+    history = ok(visitor.get(path))
+    revision = {"question": "Which day has special hours?", "answer": "Sunday"}
+    other = guest()
+    other.cookies.set("sb_session", "2")
+    assert other.patch(endpoint, json=revision).status_code == 404
+    assert other.delete(endpoint + "?status=RESOLVED").status_code == 404
+    stub.safe = False
+    assert kb.c.patch(endpoint, json=revision).status_code == 422
+    stub.safe = True
+    changed = ok(kb.c.patch(endpoint, json=revision))
+    assert (
+        changed["status"] == "INDEXING"
+        and changed["source_id"] == published["source_id"]
+    )
+    assert kb.c.patch(endpoint, json=revision).status_code == 409
+    kb.work()
+    assert ok(visitor.get(path)) == history
+    resolved = ok(kb.c.get(queue + "?closed=true"))[0]
+    assert (
+        resolved["question"] == revision["question"] and resolved["answer"] == "Sunday"
+    )
+    assert ok(ask(visitor, start(visitor, public)))["content"] == "Sunday"
+    faq = kb.route + "/faqs/" + published["source_id"]
+    ok(kb.c.patch(faq, json=revision | {"answer": "Sunday at noon"}))
+    kb.work()
+    assert ok(kb.c.get(queue + "?closed=true"))[0]["answer"] == "Sunday at noon"
+    ok(kb.c.delete(endpoint + "?status=RESOLVED"))
+    assert not ok(kb.c.get(queue + "?closed=true"))
+    assert ok(ask(visitor, start(visitor, public)))["response_type"] == "FALLBACK"
+    kb.work()
+    assert ok(visitor.get(path)) == history
+
+
 def test_resolution(kb, published_bot):
     bot, public, stub = published_bot
     first, second = guest(), guest()
@@ -256,6 +389,10 @@ def test_resolution(kb, published_bot):
     second.cookies.set("sb_session", "2")
     assert second.post(endpoint, json=body).status_code == 404
     second.cookies.clear()
+    page = ok(kb.c.get(bot + "/unanswered?inbox=true&search=special&order=frequent"))
+    assert page["open"] == 1 and page["resolved"] == 0
+    assert page["items"] == [gap | {"asked": 1}]
+    assert not ok(kb.c.get(bot + "/unanswered?inbox=true&search=%25"))["items"]
     stub.safe = False
     assert kb.c.post(endpoint, json=body).status_code == 422
     stub.safe = True
@@ -271,6 +408,10 @@ def test_resolution(kb, published_bot):
     result = ok(ask(second, start(second, public), "Special opening day?"))
     assert result["content"] == "Sunday" and result["citations"]
     stat = ok(kb.c.get(API + "/dashboard"))
+    kb.fake.records.clear()
+    for question in ("Any special hours?", body["question"]):
+        repeat = ok(ask(second, start(second, public), question))
+        assert repeat["content"] == "Sunday" and repeat["citations"]
     assert (
         stat["answered"] == 2
         and stat["unanswered"] == 0

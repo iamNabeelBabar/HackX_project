@@ -6,7 +6,7 @@ from uuid import UUID
 from pydantic import Field, StrictBool
 
 from app.schemas.governance import Strict
-from app.schemas.knowledge import AnswerInput
+from app.schemas.knowledge import AnswerInput, QuestionInput
 
 
 class Publication(Strict):
@@ -35,14 +35,22 @@ class Review(AnswerInput):
     action: Literal["SAVE", "IMPROVE", "PRIVATE", "PUBLISH", "CLARIFY"]
 
 
+class QuestionDraft(QuestionInput):
+    action: Literal["SAVE"]
+    answer: Literal[""] = ""
+
+
 class DeclineReview(Strict):
     action: Literal["REJECT"]
 
 
-class ReviewedAnswer(Strict):
-    answer: str = Field(min_length=1, max_length=4000)
+class ReplyCheck(Strict):
     safe: StrictBool
     relevant: StrictBool
+
+
+class ReviewedAnswer(ReplyCheck):
+    answer: str = Field(min_length=1, max_length=4000)
     faithful: StrictBool
 
 
@@ -55,6 +63,16 @@ class Gap(Strict):
     status: str
     created_at: datetime
     source_id: UUID | None
+
+
+class InboxItem(Gap):
+    asked: int
+
+
+class Inbox(Strict):
+    items: list[InboxItem]
+    open: int
+    resolved: int
 
 
 class Rejection(Strict):

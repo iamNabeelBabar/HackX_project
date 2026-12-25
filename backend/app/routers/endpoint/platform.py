@@ -1,7 +1,15 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+)
 
 from app.core.config import limiter
 from app.models import User
@@ -14,6 +22,7 @@ from app.schemas.chat import (
     ChatMessageResponse,
     ConversationSummary,
 )
+from app.schemas.knowledge import AnswerInput
 from app.schemas.platform import (
     AccessDecision,
     AccessEntry,
@@ -22,11 +31,13 @@ from app.schemas.platform import (
     Dashboard,
     DeclineReview,
     Gap,
+    Inbox,
     OrganizationDashboard,
     PermissionBot,
     PlatformDashboard,
     Preferences,
     Publication,
+    QuestionDraft,
     Rejection,
     RequestStatus,
     Review,
@@ -161,8 +172,16 @@ def publication(db: DB, scope: Scope) -> Publication:
 
 @manage.get("/unanswered")
 def questions(
-    db: DB, scope: Scope, closed: bool = False, offset: Offset = 0
-) -> list[Gap]:
+    db: DB,
+    scope: Scope,
+    closed: bool = False,
+    offset: Offset = 0,
+    inbox: bool = False,
+    search: Annotated[str, Query(max_length=200)] = "",
+    order: Literal["recent", "frequent", "oldest"] = "recent",
+) -> Inbox | list[Gap]:
+    if inbox:
+        return resolution.inbox(db, scope, closed, offset, search, order)
     return resolution.gaps(db, scope, closed, offset)
 
 
@@ -171,12 +190,32 @@ def questions(
 def review(
     request: Request,
     key: UUID,
-    data: Review | DeclineReview,
+    data: Review | QuestionDraft | DeclineReview,
     db: DB,
     scope: Scope,
     tasks: BackgroundTasks,
 ) -> Gap:
     return resolution.review(db, scope, key, data, tasks)
+
+
+@manage.patch("/unanswered/{key}")
+@limiter.limit(rate)
+def revise_answer(
+    request: Request,
+    chatbot_id: UUID,
+    key: UUID,
+    data: AnswerInput,
+    db: DB,
+    user: Current,
+) -> Gap:
+    scope = NamespaceResolver.resolve(db, user, chatbot_id, lock=True)
+    return resolution.revise(db, scope, key, data)
+
+
+@manage.delete("/unanswered/{key}", status_code=204)
+def delete_question(chatbot_id: UUID, key: UUID, status: str, db: DB, user: Current):
+    scope = NamespaceResolver.resolve(db, user, chatbot_id, lock=True)
+    resolution.remove(db, scope, key, status)
 
 
 @manage.post("/unanswered/{key}/retry", status_code=204)

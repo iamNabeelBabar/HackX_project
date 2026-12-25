@@ -2,15 +2,23 @@ from dataclasses import replace
 from uuid import uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 
 from app.core.config import settings
 from app.models import User, now
 from app.models.chat import ChatAccess, Conversation, Message, UnansweredQuestion
-from app.models.knowledge import Chatbot, Source
-from app.prompts.chat import REVIEW
+from app.models.knowledge import FAQ, Chatbot, Source
+from app.prompts.chat import IMPROVE_REPLY, REVIEW
 from app.schemas.knowledge import FAQInput
-from app.schemas.platform import Gap, Rejection, ReviewedAnswer
+from app.schemas.platform import (
+    Gap,
+    Inbox,
+    InboxItem,
+    Rejection,
+    ReplyCheck,
+    Review,
+    ReviewedAnswer,
+)
 from app.services import chat_wait, governance, knowledge, mail
 from app.services.chat_graph import numbers
 from app.services.chat_policy import Calls, ProviderFailure, flags, phrase_match, rules
@@ -45,16 +53,59 @@ def production(bot):
     )
 
 
+CLOSED = ("RESOLVED", "PRIVATE", "DECLINED", "CLARIFIED")
+
+
+def inbox(db, scope, closed, offset, search, order):
+    q = UnansweredQuestion
+    base = production(scope.chatbot_id)
+    if term := search.strip().lower():
+        base = base.where(
+            or_(
+                *(
+                    func.lower(field).contains(term, autoescape=True)
+                    for field in (q.question, q.standalone_query, q.edited_question)
+                )
+            )
+        )
+    done = q.status.in_(CLOSED)
+    counts = dict(
+        db.execute(
+            base.with_only_columns(
+                done, func.count(), maintain_column_froms=True
+            ).group_by(done)
+        ).all()
+    )
+    # Keep separate conversations actionable even when the question repeats.
+    asked = func.count().over(partition_by=func.lower(q.question))
+    stmt = (
+        base.where(done == closed)
+        .outerjoin(Source, q.source_id == Source.id)
+        .add_columns(Source.processing_status, asked)
+    )
+    ordering = [asked.desc()] if order == "frequent" else []
+    ordering.extend(
+        [q.created_at.asc() if order == "oldest" else q.created_at.desc(), q.id]
+    )
+    return Inbox(
+        open=counts.get(False, 0),
+        resolved=counts.get(True, 0),
+        items=[
+            InboxItem(**describe(row, status).model_dump(), asked=count)
+            for row, status, count in db.execute(
+                stmt.order_by(*ordering).offset(offset).limit(20)
+            )
+        ],
+    )
+
+
 def gaps(db, scope, closed, offset):
     stmt = (
         production(scope.chatbot_id)
         .outerjoin(Source, UnansweredQuestion.source_id == Source.id)
         .add_columns(Source.processing_status)
     )
-    stmt = stmt.where(
-        UnansweredQuestion.status.in_(("RESOLVED", "PRIVATE", "DECLINED", "CLARIFIED"))
-        == closed
-    )
+    stmt = stmt.where(UnansweredQuestion.status.in_(CLOSED) == closed)
     return [
         describe(row, status)
         for row, status in db.execute(
@@ -117,7 +168,7 @@ def indexed(db, source, deleting):
         select(UnansweredQuestion)
         .where(
             UnansweredQuestion.source_id == source.id,
-            UnansweredQuestion.status == "INDEXING",
+            UnansweredQuestion.status.in_(("INDEXING", "RESOLVED")),
             UnansweredQuestion.chatbot_id == source.chatbot_id,
         )
         .with_for_update()
@@ -125,8 +176,16 @@ def indexed(db, source, deleting):
     if row:
         if deleting:
             row.source_id = None
-            row.status = "OPEN"
+            row.status = "RESOLVED" if row.resolved_at else "OPEN"
         elif source.current_version and source.processing_status == "Ready":
+            if row.resolved_at:
+                # Revisions affect future answers without sending a second reply.
+                # Edits made from Knowledge Base must also appear in the inbox.
+                faq = db.get(FAQ, knowledge.version(db, source).id)
+                row.edited_question = faq.question
+                row.answer = faq.answer
+                row.status = "RESOLVED"
+                return None
             return deliver(db, row, False)
 
 
@@ -173,8 +232,8 @@ def validate(db, scope, row, data):
     try:
         check = calls.ask(
             "REPLY_IMPROVEMENT" if improve else "REPLY_VALIDATION",
-            ReviewedAnswer,
-            REVIEW,
+            ReviewedAnswer if improve else ReplyCheck,
+            IMPROVE_REPLY if improve else REVIEW,
             {
                 "question": data.question,
                 "original": row.question,
@@ -196,19 +255,20 @@ def validate(db, scope, row, data):
         raise HTTPException(
             503, "Answer checks are unavailable. Your answer was not sent."
         ) from None
-    if (
-        not check.safe
-        or not check.relevant
-        or not check.faithful
-        or (
-            improve
-            and (numbers(check.answer) != numbers(data.answer) or unsafe(check.answer))
+    problem = None
+    if not check.safe or (improve and unsafe(check.answer)):
+        problem = (
+            "Remove private details or content that conflicts with chatbot policies."
         )
+    elif not check.relevant:
+        problem = "Address the original question directly and keep the edited question on the same topic."
+    elif improve and (
+        not check.faithful or numbers(check.answer) != numbers(data.answer)
     ):
+        problem = "The suggested rewrite changed a fact or figure. Your original answer is unchanged. Review it before sending."
+    if problem:
         db.commit()
-        raise HTTPException(
-            422, "Revise this answer for accuracy, relevance or policy compliance."
-        )
+        raise HTTPException(422, problem)
     if {p.id: p.version for p in policies} != {
         p.id: p.version for p in governance.policies(db, scope)
     }:
@@ -218,7 +278,7 @@ def validate(db, scope, row, data):
     return check.answer if improve else data.answer
 
 
-def review(db, scope, key, data, tasks):
+def locked_question(db, scope, key):
     row = db.scalar(
         production(scope.chatbot_id)
         .where(UnansweredQuestion.id == key)
@@ -226,6 +286,68 @@ def review(db, scope, key, data, tasks):
     )
     if not row:
         raise HTTPException(404, "Question not found.")
+    return row
+
+
+def managed_question(db, scope, key):
+    # Match the worker's lock order when it finalizes a publication.
+    sid = db.scalar(
+        production(scope.chatbot_id)
+        .where(UnansweredQuestion.id == key)
+        .with_only_columns(UnansweredQuestion.source_id)
+    )
+    source = None
+    if sid:
+        source = knowledge.get_source(db, scope, sid, lock=True, deleted=True)
+        if source.knowledge_type != "HUMAN_APPROVED_ANSWER":
+            raise HTTPException(
+                409, "This question no longer links to an approved answer."
+            )
+    row = locked_question(db, scope, key)
+    if row.source_id != sid:
+        raise HTTPException(409, "This question changed. Refresh and try again.")
+    return row, source
+
+
+def revise(db, scope, key, data):
+    row, source = managed_question(db, scope, key)
+    if row.status != "RESOLVED" or not source or source.deleted_at:
+        raise HTTPException(409, "Only published answers can be revised.")
+    knowledge.idle(source)
+    if row.edited_question == data.question and row.answer == data.answer:
+        raise HTTPException(409, "Change the question or answer before saving.")
+    validate(db, scope, row, Review(action="PUBLISH", **data.model_dump()))
+    knowledge.save(
+        db, scope, FAQInput(**data.model_dump()), source.id, approved_answer=True
+    )
+    row.edited_question = data.question
+    row.answer = data.answer
+    row.handled_by = scope.actor
+    row.status = "INDEXING"
+    db.commit()
+    return describe(row)
+
+
+def remove(db, scope, key, status):
+    row, source = managed_question(db, scope, key)
+    if row.status == "INDEXING" and status != "FAILED":
+        raise HTTPException(409, "Wait for indexing to finish before deleting.")
+    current = describe(row, source.processing_status if source else None)
+    if current.status != status:
+        raise HTTPException(409, "This question changed. Refresh before deleting.")
+    if not row.resolved_at:
+        message = db.get(Message, row.message_id)
+        chat_wait.consume(message)
+        message.status = "DECLINED"
+    db.delete(row)
+    if source and not source.deleted_at:
+        knowledge.mutate(db, scope, [source], "Delete")
+    else:
+        db.commit()
+
+
+def review(db, scope, key, data, tasks):
+    row = locked_question(db, scope, key)
     if row.status not in ("OPEN", "REVIEW"):
         raise HTTPException(
             409, "This question was already handled. Refresh the queue."

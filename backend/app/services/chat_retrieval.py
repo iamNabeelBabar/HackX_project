@@ -7,6 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
 from app.models import now
+from app.models.chat import UnansweredQuestion
 from app.models.knowledge import Chunk, Draft, Source, Version
 from app.prompts import chat
 from app.schemas.chat import EvidenceEvaluation, RetrievalResult
@@ -15,6 +16,7 @@ from app.services.chat_policy import InvalidResult, ProviderFailure, flags
 from app.services.documents import encoding
 from app.services.embeddings import EmbeddingService
 from app.services.faq_validation import digest, restricted
+from app.services.knowledge import question_key
 
 _embeddings = OrderedDict()
 _lock = Lock()
@@ -111,6 +113,28 @@ def retrieve(calls, cfg, query, versions, context):
         raise
     except Exception as exc:
         raise ProviderFailure() from exc
+    exact_ids = set()
+    if "HUMAN_APPROVED_ANSWER" in cfg.knowledge_types:
+        # Include the reviewed FAQ even if semantic search missed the visitor's wording.
+        gap = UnansweredQuestion
+        exact = (
+            authorized(scope, cfg, None)
+            .join(gap, gap.source_id == Source.id)
+            .where(
+                Source.knowledge_type == "HUMAN_APPROVED_ANSWER",
+                gap.chatbot_id == scope.chatbot_id,
+                gap.status == "RESOLVED",
+                or_(
+                    Version.duplicate_key == question_key(query),
+                    func.lower(gap.standalone_query) == query.strip().lower(),
+                ),
+            )
+            .order_by(gap.resolved_at.desc(), Chunk.chunk_index)
+            .limit(cfg.top_k)
+        )
+        exact_ids = set(db.scalars(exact))
+        for key in exact_ids:
+            scores[key] = 1.0
     if not scores:
         return [], "NO_KNOWLEDGE"
     stmt = authorized(scope, cfg, scores.keys()).add_columns(
@@ -127,7 +151,7 @@ def retrieve(calls, cfg, query, versions, context):
     for key, text, chunk, source, title, page, version, start, end in db.execute(stmt):
         if flags(text) & {"PROMPT_INJECTION"} or restricted(text) or restricted(title):
             continue
-        rank = scores[key]
+        rank = scores[key] + int(key in exact_ids)
         if cfg.rerank:
             rank += (
                 0.15
@@ -153,7 +177,7 @@ def retrieve(calls, cfg, query, versions, context):
         )
     results = []
     remaining = cfg.context_tokens
-    for _, item in sorted(candidates, key=lambda pair: -pair[0]):
+    for _, item in sorted(candidates, key=lambda pair: -pair[0])[: cfg.top_k]:
         text = item.text.strip()
         for other in results:
             if text in other.text:
