@@ -1,12 +1,24 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Shared chat
+
+New chats show the dove illustration and the assistant’s configured welcome message. Suggested questions below the message field send immediately when selected.
+
+Press Enter to send or Shift+Enter for a new line. The message field clears while the assistant responds. If delivery fails, the draft returns so you can edit or retry it.
+
+Chat history appears on the left during desktop conversations. Use the top-left button to open or collapse it. Search filters titles on the current page. Use Older and Newer to change pages.
+
+Select Resources to open the right panel with suggested questions and sources from loaded messages. The book icon beside Retry filters sources to one answer. Select a source to jump to that reply. Select Resources again, press Escape, or use the × button to close the panel.
+
 ## Accounts and organization approval
 
 Start the [FastAPI service](../backend/README.md) before signing in. The frontend uses http://localhost:8000 by default. Only the public API origin belongs in NEXT_PUBLIC_API_URL. Keep all credentials in the backend.
 
 Open [registration](http://localhost:3000/organization/sign-up) in one browser profile and sign in as the configured owner in another. Cookies are shared across tabs in a profile. Sign-in, logout and account changes notify other tabs using a timestamp only. The session is checked on navigation, when returning to a tab and at the server-reported expiration time. Get started opens account selection for signed-in non-admin users. The individual preview links back to the chooser. An individual can open registration without changing account type until they confirm and submit. Previewing the individual workspace preserves an existing organization. Signed-in users can resume from the homepage and sign out from the account menu. Admin navigation uses URL fragments so refresh and browser Back retain the selected view. The [Super Admin dashboard](http://localhost:3000/super-admin) refreshes users and requests every 15 seconds. Select Organizations to view, approve or reject a request. Pending applicants check automatically every 10 seconds and can return later. Rejected applicants can edit and resubmit.
 
-The overview refreshes platform analytics every 30 seconds. User Growth shows cumulative registrations over 14 UTC days. Account Distribution compares individuals with approved organizations only. AI Assistant Activity counts new conversations over seven UTC days, excluding playground tests. Monthly figures show additions since the start of the UTC month.
+Use Ctrl+K or ⌘K to search the Super Admin dashboard. The sidebar opens as a drawer below 1200 pixels. The moon and sun buttons switch between dark and light mode.
+
+The overview refreshes platform analytics every 30 seconds. User Growth shows cumulative registrations over 14 UTC days. Account Distribution compares individuals with approved organizations only. The center shows the larger group's share. AI Assistant Activity counts new conversations over seven UTC days, excluding playground tests. Monthly figures show additions since the start of the UTC month.
 
 In [Chatbot Instructions](http://localhost:3000/super-admin#Chatbot%20Instructions), enter a name and a restriction such as “Do not answer medical questions.” Select Block and save. Leave both scope IDs empty to apply the rule to every chatbot. Exact phrases are optional. Enabled rules are checked against each new question and its contextual meaning before knowledge retrieval. Disabling a rule affects subsequent turns.
 

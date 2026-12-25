@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Bell, Sun, Moon, Search, LogOut, PanelLeftOpen, PanelLeftClose, ChevronRight, ChevronDown, X, Settings, Zap } from "lucide-react";
+import { Bell, SunMedium, MoonStar, House, Search, LogOut, PanelLeftOpen, ChevronsLeft, ChevronRight, ChevronDown, X, Settings, Zap } from "lucide-react";
 import Link from "next/link";
 import Logo from "@/app/logo";
 import { api, message } from "../api-client";
@@ -26,7 +26,7 @@ function Modal({ title, close, children }: {title:string; close:()=>void; childr
 }
 
 export default function SuperAdmin() {
-  const [collapsed, setCollapsed] = useState(true);
+  const [collapsed, setCollapsed] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [dark, setDark] = useState(false);
   const [active, setActive] = useState(0);
@@ -78,18 +78,23 @@ export default function SuperAdmin() {
     function dismiss(e:PointerEvent) {
       if (!(e.target as Element).closest("[data-popup]")) setMenu("");
     }
-    function escape(e:KeyboardEvent) {
+    function shortcuts(e:KeyboardEvent) {
       if(e.key === "Escape") { setMenu(""); setMobile(false); }
+      if((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==="k" && search.current && !document.querySelector("dialog[open]")){
+        e.preventDefault();
+        setMobile(false);
+        setMenu("search");
+      }
     }
-    const desktop = window.matchMedia("(min-width:1024px)");
+    const desktop = window.matchMedia("(min-width:1200px)");
     function closeDrawer() { setMobile(false); }
     desktop.addEventListener("change", closeDrawer);
     document.addEventListener("pointerdown",dismiss);
-    document.addEventListener("keydown",escape);
+    document.addEventListener("keydown",shortcuts);
     return () => {
       desktop.removeEventListener("change", closeDrawer);
       document.removeEventListener("pointerdown",dismiss);
-      document.removeEventListener("keydown",escape);
+      document.removeEventListener("keydown",shortcuts);
       clearTimeout(timer.current);
     };
   }, []);
@@ -137,11 +142,11 @@ export default function SuperAdmin() {
   const nav = <nav aria-label="Super Admin">
     <div className="flex min-h-[58px] items-center justify-between gap-2">
       <div className="brand"><Logo/><span>ShadowByte AI</span></div>
-      <button className="toggle" aria-label={collapsed?"Expand sidebar":"Collapse sidebar"} aria-expanded={!collapsed} onClick={()=>setCollapsed(!collapsed)}>{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</button>
-      <button className="close-nav" aria-label="Close navigation" onClick={()=>setMobile(false)}><PanelLeftClose/></button>
+      <button className="toggle" aria-label={collapsed?"Expand sidebar":"Collapse sidebar"} aria-expanded={!collapsed} onClick={()=>setCollapsed(!collapsed)}>{collapsed?<PanelLeftOpen/>:<ChevronsLeft/>}</button>
+      <button className="close-nav" aria-label="Close navigation" onClick={()=>setMobile(false)}><X/></button>
     </div>
     {navigation.map(({label,icon:Icon},i) => <div key={label} >
-      {[1,3].includes(i) && <div className="divider"/>}
+      {i===3 && <div className="divider"/>}
       <button aria-label={label} title={label} aria-current={active===i ? "location" : undefined} onClick={()=>navigate(i)}>
         <Icon/><span>{label}</span>
       </button>
@@ -159,24 +164,25 @@ export default function SuperAdmin() {
 
         <button className="icon mobile-nav" aria-label="Open navigation" onClick={()=>setMobile(true)}><PanelLeftOpen/></button>
         <div className="flex min-w-0 items-center gap-2">
-          {active?<button className="link shrink-0" onClick={()=>navigate(0)}>Overview</button>:<Link className="muted shrink-0" href="/">← Home</Link>}
-          <ChevronRight size={15} className="muted hidden xl:block"/>
-          <b className={active?"truncate":"truncate text-(--link)"}>{navigation[active].label}</b>
+          {active?<button className="link shrink-0 hidden sm:block" onClick={()=>navigate(0)}>Overview</button>:<Link className="muted hidden shrink-0 items-center gap-2 sm:flex" href="/"><House size={18}/>Home</Link>}
+          <ChevronRight size={15} className="muted hidden sm:block"/>
+          <b className="truncate">{navigation[active].label}</b>
         </div>
         <div className="relative ml-auto" data-popup="">
           <button className="icon sm:hidden!" aria-label="Open search" onClick={()=>toggle("search")}><Search/></button>
           <div className={"searchbox " + (menu==="search"?"search-open":"")}>
             <Search className="muted" size={17}/>
-            <input ref={search} aria-label="Global search" placeholder="Search dashboard…" value={query}
+            <input ref={search} aria-label="Global search" aria-keyshortcuts="Control+k Meta+k" placeholder="Search dashboard…" value={query}
               onFocus={()=>setMenu("search")} onClick={()=>setMenu("search")}
               onChange={e=>{setQuery(e.target.value);setMenu("search");}}
               onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();results[0]?.run();}}}/>
+            <kbd className="hidden lg:block">Ctrl K</kbd>
           </div>
           {menu==="search" && <div className="popup search-results">
             {results.length ? results.map(({label,run},i)=><button key={i} onClick={run}>{label}</button>) : <p>No matches</p>}
           </div>}
         </div>
-        <button className="icon" aria-label={dark?"Light mode":"Dark mode"} onClick={()=>setDark(!dark)}>{dark?<Sun/>:<Moon/>}</button>
+        <button className="icon theme-toggle" aria-label={dark?"Light mode":"Dark mode"} title={dark?"Light mode":"Dark mode"} onClick={()=>setDark(!dark)}>{dark?<SunMedium/>:<MoonStar/>}</button>
         <div className="relative" data-popup="">
           <button className="icon relative" aria-label="Notifications" aria-expanded={menu==="alerts"} onClick={()=>toggle("alerts")}><Bell/>{pending>0 && !read && <i className="absolute top-1 right-2 size-2 rounded-full bg-orange-500"/>}</button>
           {menu==="alerts" && <div className="popup">
@@ -186,10 +192,11 @@ export default function SuperAdmin() {
           </div>}
         </div>
         <div className="relative" data-popup="">
-          <button className="flex items-center gap-2" aria-label="Profile" aria-expanded={menu==="profile"} onClick={()=>toggle("profile")}>
+          <button className="flex items-center gap-2 sm:border-l sm:pl-4" aria-label="Profile" aria-expanded={menu==="profile"} onClick={()=>toggle("profile")}>
             <span className="grid size-9 place-items-center rounded-full bg-orange-100 text-sm font-bold text-orange-900">SA</span><ChevronDown size={15} className="hidden sm:block"/>
           </button>
           {menu==="profile" && <div className="popup"><b>Super Admin</b>
+            <Link href="/" className="flex items-center gap-2 p-2 sm:hidden"><House size={16}/>Home</Link>
             <button onClick={()=>navigate(4)}><Settings/>Chatbot Instructions</button><button onClick={logout}><LogOut/>Logout</button></div>}
         </div>
       </header>

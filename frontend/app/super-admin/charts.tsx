@@ -13,10 +13,15 @@ import {
 } from "recharts";
 import {
   ArrowUpRight,
+  ChartNoAxesColumnIncreasing,
+  ChartPie,
+  ChevronRight,
+  Layers,
+  MessageCircleQuestionMark,
+  TrendingUp,
   CircleCheck,
   CircleHelp,
   Bot,
-  Building2,
   ClipboardCheck,
   ClipboardClock,
   Flag,
@@ -102,9 +107,11 @@ export function Analytics(
       ]
     : [
         { name: "Individuals", value: accounts?.individuals ?? 0, fill: "#ff7000" },
-        { name: "Organizations", value: organizations, fill: "var(--ink)" },
+        { name: "Organizations", value: organizations, fill: "url(#organizationShare)" },
       ];
   const total = split[0].value + split[1].value;
+  const largest = split[0].value > split[1].value ? split[0] : split[1];
+  const percentage = (value: number) => Number(((100 * value) / total).toFixed(1)) + "%";
   const first = org
     ? ([
         ["Answered", data.answered, CircleCheck, "#059669", null],
@@ -112,9 +119,9 @@ export function Analytics(
         ["Rejected", data.rejected, Flag, "#df4560", null],
       ] as const)
     : ([
-        ["Total Users", accounts!.total, Users, "#ed611f", data.new_users],
-        ["Individual Accounts", accounts!.individuals, UserRound, "#4277dc", data.new_individuals],
-        ["Organizations", organizations, Building2, "#8954da", data.new_organizations],
+        ["Total Users", accounts!.total, UserRound, "#6256ff", data.new_users],
+        ["Individual Accounts", accounts!.individuals, UserRound, "#09953b", data.new_individuals],
+        ["Organizations", organizations, Layers, "#ed6600", data.new_organizations],
       ] as const);
   const metrics = [
     ...first,
@@ -145,12 +152,12 @@ export function Analytics(
         [
           "Pending Organization Approvals",
           accounts!.counts.pending ?? 0,
-          ClipboardClock,
-          "#db7605",
+          Users,
+          "#dc4900",
           "Review requests",
           2,
         ],
-        ["Rejected Questions", data.rejected, Flag, "#df4560", "Manage instructions", 4],
+        ["Rejected Questions", data.rejected, MessageCircleQuestionMark, "#e44028", "Manage instructions", 4],
       ] as const);
 
   return (
@@ -158,10 +165,14 @@ export function Analytics(
       <section id="analytics" aria-label={org ? "Organization analytics" : "Platform analytics"}>
         <div className="hero-grid">
           <article className="panel" id="growth">
-            <h2>{org ? "Conversation Growth" : "User Growth"}</h2>
-            <p className="muted mb-4 text-xs">
-              {growth[0].date} – {growth.at(-1)?.date}
-            </p>
+            {org ? (
+              <>
+                <h2>Conversation Growth</h2>
+                <p className="muted mb-4 text-xs">{growth[0].date} – {growth.at(-1)?.date}</p>
+              </>
+            ) : (
+              <h2><TrendingUp />User Growth<small>{growth[0].date} – {growth.at(-1)?.date}</small></h2>
+            )}
             <div className="plot">
               <ResponsiveContainer>
                 <AreaChart data={growth} margin={{ left: 0, right: 14, top: 8 }}>
@@ -176,7 +187,7 @@ export function Analytics(
                     {...axis}
                     dataKey="date"
                     interval="preserveStartEnd"
-                    minTickGap={32}
+                    minTickGap={org ? 32 : 6}
                     dy={6}
                   />
                   <YAxis
@@ -216,53 +227,54 @@ export function Analytics(
                   else if ("review" in props) props.review(target);
                 }}
               >
-                <span className="glyph" style={{ background: color + "18", color }}>
+                <span className="glyph" style={{ background: org ? color + "18" : undefined, color }}>
                   <Icon />
                 </span>
                 <span>
                   {name}
                   <span className="link mt-2 flex items-center gap-2">
-                    {label} <ArrowUpRight size={18} />
+                    {label} {org && <ArrowUpRight size={18} />}
                   </span>
                 </span>
                 <strong>{value.toLocaleString("en-US")}</strong>
+                {!org && <ChevronRight size={16} />}
               </button>
             ))}
           </article>
         </div>
         <div className="summary-grid">
-          {(org ? ["Questions", "Workspace usage"] : ["Accounts", "Platform usage"]).map(
+          {(org ? ["Questions", "Workspace usage"] : ["Accounts", "Platform Usage"]).map(
             (title, group) => (
               <article
                 key={title}
                 className="panel summaries"
                 id={group ? "resources" : "accounts"}
               >
-                <h2>{title}</h2>
+                <h2>{!org && (group ? <Layers /> : <Users />)}{title}</h2>
                 {metrics
                   .slice(group * 3, group * 3 + 3)
                   .map(([name, value, Icon, color, change]) => (
                     <div className="stat" key={name}>
-                      <span className="glyph" style={{ background: color + "19", color }}>
+                      <span className="glyph" style={{ background: org ? color + "19" : undefined, color }}>
                         <Icon size={21} />
                       </span>
-                      <span>{name}</span>
-                      <div className="text-right">
-                        <strong>{value.toLocaleString("en-US")}</strong>
+                      <div>
+                        {name}
                         {change !== null && (
                           <p>
                             <b className="good">+{change.toLocaleString("en-US")}</b> this month
                           </p>
                         )}
                       </div>
+                      <strong>{value.toLocaleString("en-US")}</strong>
                     </div>
                   ))}
               </article>
             ),
           )}
           <article className="panel">
-            <h2>{org ? "Chatbot Distribution" : "Account Distribution"}</h2>
-            <p className="muted text-xs">
+            <h2>{org ? "Chatbot Distribution" : <><ChartPie />Account Distribution</>}</h2>
+            <p className={org ? "muted text-xs" : "sr-only"}>
               {org ? "Active vs inactive chatbots" : "Individuals vs approved organizations"}
             </p>
             {total === 0 ? (
@@ -272,12 +284,22 @@ export function Analytics(
             ) : (
               <div className="distribution">
                 <div className="min-w-0 flex-1 h-full">
+                  {!org && <div className="share" aria-hidden="true">
+                    <strong>{percentage(largest.value)}</strong>{largest.name}
+                  </div>}
                   <ResponsiveContainer>
                     <PieChart>
+                      {!org && <defs>
+                        <linearGradient id="organizationShare">
+                          <stop stopColor="#5843ff" />
+                          <stop offset="50%" stopColor="#167aff" />
+                          <stop offset="100%" stopColor="#00d5ed" />
+                        </linearGradient>
+                      </defs>}
                       <Pie
                         data={split}
                         dataKey="value"
-                        innerRadius="67%"
+                        innerRadius={org ? "67%" : "74%"}
                         outerRadius="97%"
                         stroke="none"
                         startAngle={90}
@@ -291,12 +313,11 @@ export function Analytics(
                 <div>
                   {split.map((s) => (
                     <div className="my-4" key={s.name}>
-                      <b>
-                        <i style={{ background: s.fill }} />
-                        {Number(((100 * s.value) / total).toFixed(1))}%
-                      </b>
-                      <br />
-                      {s.name}
+                      {org ? (
+                        <><b><i style={{ background: s.fill }} />{percentage(s.value)}</b><br />{s.name}</>
+                      ) : (
+                        <><i />{s.name}<b>{percentage(s.value)}</b></>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -304,7 +325,7 @@ export function Analytics(
             )}
           </article>
           <article className="panel" id="assistants">
-            <h2>AI Assistant Activity</h2>
+            <h2>{!org && <ChartNoAxesColumnIncreasing />}AI Assistant Activity</h2>
             <p className="muted mb-4 text-xs">
               {usage.some((d) => d.sessions) ? "Sessions" : "No sessions"} in the past week · UTC
             </p>

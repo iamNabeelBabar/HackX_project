@@ -17,20 +17,28 @@
 .admin .link:hover {text-decoration:underline}
 .admin h2 {font-size:18px; font-weight:650; letter-spacing:-.025em}
 .admin h3 {font-size:16px;font-weight:650;letter-spacing:-.015em}
-.admin aside {position:fixed; inset:0 auto 0 0; width:var(--rail); background:#111625; color:#f1f3fa; z-index:30; overflow-y:auto}
+.admin[data-view] {--rail:230px;--selected:#ffeddf;--accent:#d94800}
+.admin[data-view=overview]:not(.night) {--bg:#f3f6fb;--ink:#0c142c;--line:#d8e0ed;--muted:#52617a}
+.admin.night {--selected:#39281f;--accent:#ff9756}
+.admin aside {position:fixed; inset:0 auto 0 0; width:var(--rail); background:var(--surface); border-right:1px solid var(--line); z-index:30; overflow-y:auto}
 .admin nav {display:flex; flex-direction:column; gap:4px; padding:0 13px 16px; min-height:100%}
 .admin nav button,.admin .brand {display:flex; align-items:center; gap:11px; padding:0 12px}
-.admin .brand {white-space:nowrap;gap:8px; color:white; font-weight:700; font-size:17px; letter-spacing:-.04em}
-.admin nav button {width:100%;font-weight:500;font-size:13px;text-align:left;min-height:43px;border-radius:9px}
+.admin .brand {white-space:nowrap;gap:8px;font-weight:750;font-size:17px;letter-spacing:-.04em}
+.admin .brand img {width:32px;height:32px}
+.admin nav>div:first-child {min-height:70px;gap:2px;padding-left:4px}
+.admin nav button {width:100%;font-weight:500;font-size:14px;text-align:left;min-height:42px;border-radius:9px}
 .admin nav svg {width:18px; height:18px; flex-shrink:0}
-.admin nav button:hover {background:#283147;color:white}
-.admin nav button[aria-current] {color:white; background:#c9480b}
+.admin nav button:hover {background:color-mix(in srgb,var(--line) 45%,var(--surface))}
+.admin nav button[aria-current] {color:var(--link);background:var(--selected);font-weight:650}
 .admin.night aside {box-shadow:4px 0 16px #0003}
-.admin.compact nav button[aria-current] {background:#ed6000}
-.admin .divider {height:1px;background:#31384a;margin:10px 6px}
+.admin .divider {height:1px;background:var(--line);margin:10px 6px}
 .admin header {height:70px; background:var(--surface);border-color:var(--line)}
 .admin .icon {display:grid;place-items:center;width:36px;height:36px;flex-shrink:0;border-radius:9px}
 .admin .icon:hover,.admin .popup button:hover {background:var(--bg)}
+.admin header :is(.theme-toggle,button[aria-label=Notifications]) {border:1px solid var(--line)}
+.admin header button[aria-label=Profile] {border-color:var(--line)}
+.admin header .theme-toggle:hover {background:var(--selected);color:var(--link)}
+.admin .searchbox kbd {background:var(--line);padding:2px 6px;border-radius:5px;font-size:11px;font-weight:600;white-space:nowrap}
 .admin .icon svg,.admin .popup svg {width:19px;height:19px}
 .admin .searchbox {display:flex;align-items:center;gap:9px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 12px;font-size:13px}
 .admin .searchbox input {width:clamp(140px,18vw,300px);outline:none}
@@ -49,12 +57,12 @@
 .admin .row button:not(.link) {padding:7px 11px}
 .admin .row p {margin-top:3px}
 .admin .desktop {display:none}
-@media(min-width:1024px) {
+@media(min-width:1200px) {
   .admin .mobile-nav {display:none}
   .admin .desktop {display:grid}
   .admin aside.desktop {display:block}
   .admin .workspace {margin-left:var(--rail)}
-  .admin.compact {--rail:72px}
+  .admin.compact nav>div:first-child {padding-left:0}
   .admin.compact nav span {display:none}
   .admin.compact nav :is(button,.brand) {justify-content:center;padding:0}
 }
@@ -68,9 +76,7 @@
   .admin .panel {padding:15px}
 }
 
-body:has(nextjs-portal) .admin nav {padding-bottom:60px}
-
-.admin nav :is(.toggle,.close-nav) {width:40px;flex:none;justify-content:center;padding:0}
+.admin nav :is(.toggle,.close-nav) {width:32px;flex:none;justify-content:center;padding:0}
 .admin .brand {padding:0}
 .admin nav .toggle {display:none}
 .admin main h1 {font-size:clamp(23px,2vw,31px);line-height:1.2;letter-spacing:-.03em;font-weight:600}
@@ -106,18 +112,18 @@ body:has(nextjs-portal) .admin nav {padding-bottom:60px}
 @media(min-width:950px){
  .admin .hero-grid {grid-template-columns:2.07fr 1fr}
 }
-@media(min-width:1024px){
+@media(min-width:1200px){
  .admin nav .toggle {display:flex}
  .admin nav .close-nav {display:none}
  .admin.compact {--rail:68px}
  .admin.compact nav {gap:10px}
- .admin.compact nav :is(.brand,.divider,.extra,button[title=Logout]) {display:none}
+ .admin.compact nav :is(.brand,.divider) {display:none}
  .admin.compact nav button {min-height:43px;border-radius:12px}
  .admin.compact nav svg {width:21px;height:21px}
  .admin header {height:58px;font-size:15px;gap:12px}
  .admin header .icon svg {width:20px;height:20px}
  .admin .searchbox {font-size:14px;padding:7px 10px}
- .admin .searchbox input {width:23vw}
+ .admin .searchbox input {width:clamp(160px,14vw,230px)}
  .admin main {padding:16px 20px}
  .admin main>div:first-child {margin-bottom:16px}
 }
@@ -129,24 +135,24 @@ body:has(nextjs-portal) .admin nav {padding-bottom:60px}
  .admin #analytics .panel {min-height:0}
 }
 @media(min-width:1024px) and (max-width:1220px){
- .admin .stat .glyph {display:none}
- .admin .stat {grid-template-columns:minmax(0,1fr) auto}
- .admin .distribution {flex-direction:column;gap:0}
- .admin .distribution>div:first-child {width:100%;min-height:0}
- .admin .distribution>div:last-child {display:flex;gap:8px;font-size:11px}
- .admin .distribution .my-4 {margin:0}
+ .admin.organization-analytics.compact {
+  & .stat .glyph {display:none}
+  & .stat {grid-template-columns:minmax(0,1fr) auto}
+  & .distribution {flex-direction:column;gap:0}
+  & .distribution>div:first-child {width:100%;min-height:0}
+  & .distribution>div:last-child {display:flex;gap:8px;font-size:11px}
+  & .distribution .my-4 {margin:0}
+ }
 }
-@media(min-width:1221px) and (max-width:1370px){
- .admin:not(.compact) .stat .glyph {display:none}
- .admin:not(.compact) .stat {grid-template-columns:minmax(0,1fr) auto}
- .admin:not(.compact) .distribution {flex-direction:column;gap:0}
- .admin:not(.compact) .distribution>div:first-child {width:100%;min-height:0}
- .admin:not(.compact) .distribution>div:last-child {display:flex;gap:8px;font-size:11px}
- .admin:not(.compact) .distribution .my-4 {margin:0}
-}
-@media(min-width:1024px) and (max-width:1199px){
- .admin:not(.compact) aside {box-shadow:8px 0 20px #10182930}
- .admin:not(.compact) .workspace {margin-left:68px}
+@media(min-width:1024px) and (max-width:1370px){
+ .admin.organization-analytics:not(.compact) {
+  & .stat .glyph {display:none}
+  & .stat {grid-template-columns:minmax(0,1fr) auto}
+  & .distribution {flex-direction:column;gap:0}
+  & .distribution>div:first-child {width:100%;min-height:0}
+  & .distribution>div:last-child {display:flex;gap:8px;font-size:11px}
+  & .distribution .my-4 {margin:0}
+ }
 }
 @media(max-width:480px){.admin .review {gap:8px;padding:12px}.admin .review .glyph {width:30px;height:30px}}
 .admin #analytics {font-variant-numeric:tabular-nums}
@@ -183,12 +189,6 @@ body:has(nextjs-portal) .admin nav {padding-bottom:60px}
  .admin.compact nav svg {width:24px;height:24px}
  .admin.compact nav .toggle {width:100%}
  .admin.compact nav {gap:14px}
- .admin[data-view=overview] header {height:66px;font-size:17px;gap:18px}
- .admin[data-view=overview] .searchbox {font-size:16px;padding:9px 14px}
- .admin[data-view=overview] main {padding:22px 26px}
- .admin[data-view=overview] main>div:first-child {margin-bottom:26px}
- .admin[data-view=overview] main>div:first-child p {font-size:17px}
- .admin[data-view=overview] main .primary {font-size:17px;padding:13px 20px;font-weight:600}
  .admin #analytics {gap:clamp(16px,2.8vh,32px);height:clamp(540px,calc(100dvh - 225px),775px)}
  .admin .action-center {gap:16px}
  .admin #analytics .recharts-cartesian-axis-tick-value {font-size:14px}
@@ -196,4 +196,57 @@ body:has(nextjs-portal) .admin nav {padding-bottom:60px}
  .admin .stat p {font-size:clamp(11px,.85vw,14px)}
  .admin .glyph {width:36px;height:36px}
  .admin .glyph svg {width:21px;height:21px}
+}
+
+.admin[data-view=overview] {
+ & #analytics .panel {box-shadow:0 2px 5px #1529470a;border-radius:12px}
+ & #analytics h2 {display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:16px}
+ & #analytics h2 svg {width:20px;height:20px;color:var(--accent);flex:none}
+ & #growth h2 {margin-bottom:12px}
+ & #growth small {margin-left:auto;font-size:12px;font-weight:500;letter-spacing:0;color:var(--muted)}
+ & .review {grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px;font-size:13px;font-weight:600;padding:10px}
+ & .review:last-child {background:#fff0f2}
+ &.night .review:last-child {background:#37232d}
+ & .review strong,& .review>svg {color:var(--link)}
+ & .review strong {font-size:23px}
+ & .review .link {font-size:12px;color:var(--muted);margin-top:3px;font-weight:400}
+ & .glyph {width:22px;height:24px}
+ & .glyph svg {width:19px;height:19px}
+ & .stat {gap:9px;font-size:13px;font-weight:500}
+ & .stat strong {font-size:17px}
+ & .stat p {font-size:11px;color:var(--muted);font-weight:400}
+ & .distribution {flex-direction:column;height:230px;gap:4px;color:var(--ink);font-size:12px}
+ & .distribution>div:first-child {width:100%;min-height:0;position:relative;container-type:size}
+ & .share {position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none;color:var(--muted);font-size:min(12px,9cqmin)}
+ & .share strong {color:var(--ink);font-size:min(24px,17cqmin);letter-spacing:-.03em}
+ & .distribution>div:last-child {width:100%}
+ & .distribution .my-4 {display:flex;align-items:center;margin:0;line-height:1.55}
+ & .distribution b {font-size:13px;margin-left:auto}
+ & .distribution i {width:10px;height:10px;border-radius:50%;background:#ff7000}
+ & .distribution .my-4:last-child i {background:#167aff}
+}
+/* Keep both chart rows and the metrics disclosure in the desktop viewport. */
+@media(min-width:1024px){
+ .admin[data-view=overview] {
+  & header {height:54px;font-size:14px;gap:10px}
+  & .searchbox {font-size:13px;padding:6px 10px}
+  & main {max-width:1440px;padding:16px 18px 10px}
+  & main>div:first-child {margin-bottom:18px}
+  & main h1 {font-size:clamp(24px,2vw,29px)}
+  & main>div:first-child p {font-size:13px}
+  & main>div:first-child .primary {padding:9px 15px;font-size:14px;font-weight:600}
+  & #analytics {height:clamp(485px,calc(100dvh - 187px),680px);grid-template-rows:1fr 1.06fr;gap:16px;margin-bottom:10px}
+  & .hero-grid,& .summary-grid {gap:12px}
+  & .hero-grid {grid-template-columns:2fr minmax(300px,1fr)}
+  & .summary-grid {grid-template-columns:1fr 1fr 1.09fr 1.15fr}
+  & #analytics .panel {padding:clamp(11px,1vw,16px)}
+  & #analytics h2 {font-size:clamp(15px,1.15vw,17px);gap:7px}
+  & #analytics .hero-grid h2 {font-size:18px}
+  & #analytics article>p {font-size:12px;margin-bottom:9px}
+  & #analytics .recharts-cartesian-axis-tick-value {font-size:12px}
+  & .action-center {gap:12px}
+  & .distribution {height:0}
+  & .platform-details {margin-bottom:0;font-size:13px}
+  & .platform-details summary {margin-bottom:0}
+ }
 }
