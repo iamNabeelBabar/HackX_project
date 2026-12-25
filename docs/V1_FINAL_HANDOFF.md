@@ -4,7 +4,7 @@ V1 connects the existing account, knowledge and governed LangGraph services to p
 
 ## Local verification session
 
-An earlier API was already running on port 8000 without the V1 endpoints. For this session the preview uses [localhost:3001](http://localhost:3001) and the API at [localhost:8001](http://localhost:8001/docs). The worker is running with those origins. The preview uses the configured database, storage and services. Actions here affect real data. It uses a temporary copy of the production build and lasts while the local processes run. Open the app using `localhost` to match the allowed origin. Use email login for the preview unless the alternate callback URL is registered with Google.
+The main app uses [localhost:3000](http://localhost:3000) and port 8000. A second verification build uses [localhost:3001](http://localhost:3001) and port 8001. Both use the configured data and services. Open the app using `localhost` to match the allowed origin. Use email login for the preview unless the alternate callback URL is registered with Google.
 
 The project build retains its original API settings. When using the normal ports below, restart any older API first. Run one worker for the local setup and keep its frontend URL consistent with the application so emailed links reach the right host.
 
@@ -55,7 +55,7 @@ AI_MODEL_PRICES={"gpt-4o-mini":{"input":"0.15","cached_input":"0.075","output":"
 ## Product walkthrough and acceptance checks
 
 1. Register through `/organization/sign-up`, enter the email code, submit an organization and approve it under **Organizations** in `/super-admin`. The individual workspace is at `/individual`. Approved organizations use `/organization/dashboard`.
-2. Create a chatbot, upload a document in **Knowledge Base** and wait for **Ready**. Open configuration, set its purpose, welcome text, avatar, starters, retrieval types, citation preference and visibility. Publication requires valid configuration and at least one eligible indexed chunk. A paused bot goes through the same checks on reactivation.
+2. Create a chatbot, upload a document in **Knowledge Base** and wait for **Ready**. Open configuration, set its title, purpose, welcome text, starters, retrieval types, citation preference and visibility. The avatar field and display are hidden. Saved avatars remain intact. Publication requires valid configuration and at least one eligible indexed chunk. A paused bot goes through the same checks on reactivation.
 3. Publish, use **Copy Link** or **Open Chatbot** and visit `/chat/{public_id}`. Public bots also offer **Copy Embed Code**. Paste the iframe into a website and send a question. Pause and reactivate to verify that the same link stops working and becomes available again.
 4. Ask a question covered by the document, inspect the citation, copy the answer and try history, retry and new conversation. Ask an unknown question. Under **Unanswered Questions**, edit the question and answer, optionally improve the wording, then choose **Save & Add to Knowledge**. Review failures leave the record open. Successful indexing in Pinecone resolves it and posts a team reply. A failed job can be retried. Ask a paraphrase from another browser and confirm the new source is cited.
 5. For another unknown question, use **Reply Privately**. Only the original conversation receives it. Check that the knowledge count remains unchanged. Signed-in users can opt into email per conversation. Notifications contain a link and omit the answer. Use **Check replies** to refresh the thread.
@@ -64,10 +64,30 @@ AI_MODEL_PRICES={"gpt-4o-mini":{"input":"0.15","cached_input":"0.075","output":"
 
 ### Access and integration
 
-- Public chat uses a random browser credential per bot in `X-Chat-Visitor`. Authenticated sessions take precedence and have separate histories. Authenticated visibility accepts signed-in users. Private visibility is limited to the owner or assigned manager. Organization visibility uses the approved administrator and assigned manager because the current model has no wider membership list.
+- Public chat uses a random browser credential per bot in `X-Chat-Visitor`. Authenticated sessions take precedence and have separate histories. Authenticated visibility accepts signed-in users. Private visibility is limited to the owner or assigned manager. Organization visibility requires an approved email for everyone on the shared link, including managers. Managers retain private test access.
 - `/api/v1/shared/{public_id}` exposes identity, conversations, notification preferences and messages. Access is checked server-side. Writes require the existing origin and `X-Shadow-Request` protections. Message submissions carry an idempotency key. Internal evidence and policy diagnostics stay in the test console.
 - `/api/v1/chatbots/{chatbot_id}` retains configuration and adds publication, unanswered, rejected and access restoration endpoints. `/api/v1/dashboard` scopes aggregates to individual, organization or platform permissions.
 - Migration `d81f40cbe721` follows `c310a0d17a01`. It adds publication IDs, visitor access records, notification preferences and human review fields. Existing test conversations remain separate.
+
+## Managing instructions and publishing
+
+In either workspace open **Chatbot Instructions** and choose **Edit instructions** next to the chatbot name. Set response guidance, allowed and restricted topics, and the two messages shown for refusals and missing knowledge. Each topic list accepts up to 12 lines of 120 characters. A nonempty allowed list limits the scope. Include topics from the FAQs you expect to answer. Additional chatbot policies are managed here. Platform and organization policies still apply.
+
+**My Chatbots → Configure, test & publish** edits the public title and settings. The title previews as you type. Save changes before testing a new configuration. The sharing panel shows the published link, who can open it and whether citations are visible. Public bots also offer embed code. Publishing and pausing submit the current settings. These actions leave the separately managed instructions and stored avatar unchanged.
+
+## Organization chatbot access
+
+1. Choose **Organization** under **Status & access**, publish and copy the link. An anonymous visitor signs in or creates an account. The validated chat ID and optional conversation ID survive email sign-in, registration, password reset and Google OAuth. The visitor does not need to set up a workspace.
+2. Open **Chatbot Permissions** in the organization sidebar to see all bots, publication states and access modes. Expand **Manage emails** for an Organization bot. Add email addresses before or after registration and share the existing link. The matching verified account can chat immediately. Remove an email to revoke access, including for existing threads. Approval is specific to the selected chatbot. Direct additions do not send email automatically. Use **Send access email** under Approved if needed.
+
+   For other visitors, **Request access** submits the signed-in account to the organization administrator. The pending page checks every 15 seconds and also offers a manual refresh. Requests do not confer access to messages, knowledge or management tools.
+3. Go to [Organization dashboard → Access Requests](http://localhost:3000/organization/dashboard#access). Review the email, chatbot and request date. Use **Approve & email** or **Decline**. Approval persists for the requesting account and the selected chatbot. Reopening the same link works after login on another device. The email contains the normal link and no credential.
+4. Resend delivery runs after approval commits. If delivery fails, use **Approved → Send access email**. **Revoke access** blocks subsequent reads and writes. Declined and revoked visitors can submit a new request. Suspension and pause controls still apply. Public, Authenticated and Private modes keep their own access rules.
+5. The visitor endpoint is `/api/v1/shared/{public_id}/access-request`. Admin review uses `/api/v1/organization/chat-access`. Migration `5cd40ea56982` adds a unique request per account and chatbot. Configure the public HTTPS frontend origin in `FRONTEND_URL` for links sent outside this computer. Both devices need network access to the deployment.
+
+An isolated Chromium walkthrough covered email signup, request, approval, a second browser login, reuse of the same link, and revocation at widths of 390, 768 and 1440. The test captured the approval email locally. A separate PostgreSQL run used the real access endpoints to request, approve, create a conversation and revoke access. The transaction was rolled back and the temporary rows were verified absent. The Google callback used a provider double. External Google login and inbox delivery remain unverified.
+
+Migration `0617afe9cd40` backfills normalized email addresses on existing approvals and allows pre-registration grants. The permissions list and the approval queue use the same records. The configure view shows the saved visibility, publication state and citation setting next to the test chat.
 
 ## Answer validation
 
@@ -79,8 +99,8 @@ Replayed a multi-part admissions question against the original authorized source
 
 | Check | Result |
 | --- | --- |
-| Alembic upgrade, current and check | Applied to PostgreSQL, head `d81f40cbe721`, no pending operations. |
-| Ruff and pytest | Ruff clean. 104 passed, one opt-in test skipped. The separate PostgreSQL concurrency run passed. One upstream langchain-community deprecation warning. |
+| Alembic upgrade, current and check | Applied to PostgreSQL, head `0617afe9cd40`, no pending operations. |
+| Ruff and pytest | Ruff clean. 108 passed, one opt-in test skipped. The separate PostgreSQL concurrency run passed. One upstream langchain-community deprecation warning. |
 | Frontend | ESLint, standalone TypeScript and production build passed with the normal API configuration. |
 | Live API journey | Passed registration, approval, creation, upload, indexing, configuration, publishing, grounded answer, missing knowledge, owner approval, reindexing and cited reuse by a second visitor. Also verified blocking, private reply isolation, dashboard counts and pause. |
 | Local Chromium | Checked owner publication and copy controls, review, AI wording action, two visitors, citations, history, new chat, embedded send and response, pause/reactivation and role dashboards. Checked widths 360, 390, 768, 1024 and 1440. Browser tests used isolated data and provider doubles. |

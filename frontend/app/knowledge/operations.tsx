@@ -5,6 +5,7 @@ import { useResource } from "../account";
 import { root, type Bot } from "./client";
 import kit from "./knowledge.module.css";
 import s from "./operations.module.css";
+import Instructions from "./instructions";
 import Playground from "./playground";
 
 type Workspace = "organization" | "individual";
@@ -332,7 +333,7 @@ export function Operations({
   view,
 }: {
   workspace: Workspace;
-  view: "questions" | "rejected" | "chatbots";
+  view: "questions" | "rejected" | "chatbots" | "instructions";
 }) {
   const own = useResource<Bot[]>(root + "?workspace=" + workspace);
   const assigned = useResource<Bot[]>("api/v1/assigned-chatbots");
@@ -363,11 +364,13 @@ export function Operations({
   return (
     <div className={kit.base}>
       <h1>
-        {view === "questions"
-          ? "Unanswered Questions"
-          : view === "rejected"
-            ? "Rejected Questions"
-            : "My Chatbots"}
+        {view === "instructions"
+          ? "Chatbot Instructions"
+          : view === "questions"
+            ? "Unanswered Questions"
+            : view === "rejected"
+              ? "Rejected Questions"
+              : "My Chatbots"}
       </h1>
       {own.error || assigned.error ? (
         <div role="alert">
@@ -385,6 +388,8 @@ export function Operations({
         <p>Loading chatbots…</p>
       ) : !bot ? (
         <p>Create a chatbot in Knowledge Base to get started.</p>
+      ) : view === "instructions" ? (
+        <Instructions bots={bots} />
       ) : view === "chatbots" ? (
         bots.map((b) => (
           <article className={s.item} key={b.id}>

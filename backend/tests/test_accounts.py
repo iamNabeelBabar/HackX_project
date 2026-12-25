@@ -349,3 +349,47 @@ def test_suggestion_failures(monkeypatch):
     ]:
         assert c.post("/organization/suggest-purpose", json=data).status_code == status
     assert c.post("/organization/suggest-purpose", json=data).status_code == 429
+
+
+def test_google_returns_to_chat(monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+    from uuid import uuid4
+
+    c = client()
+    target = f"{uuid4()}#{uuid4()}"
+
+    async def authorize(url, **opts):
+        return {"url": "https://example.test/google", "state": "test-state"}
+
+    async def token(request):
+        return {
+            "userinfo": {
+                "email": "visitor@example.org",
+                "sub": "42",
+                "email_verified": True,
+            }
+        }
+
+    monkeypatch.setattr(google, "create_authorization_url", authorize)
+    monkeypatch.setattr(google, "authorize_access_token", token)
+
+    def flow(value):
+        assert (
+            c.get(
+                "/auth/google", params={"chat": value}, follow_redirects=False
+            ).status_code
+            == 302
+        )
+        return c.get(
+            "/auth/google/callback?state=test-state", follow_redirects=False
+        ).headers["location"]
+
+    assert flow(target) == settings.frontend_url + "/chat/" + target
+    assert flow("https://example.org/") == settings.frontend_url + "/account-type"
+
+    async def cancelled(request):
+        raise ValueError
+
+    monkeypatch.setattr(google, "authorize_access_token", cancelled)
+    params = parse_qs(urlsplit(flow(target)).query)
+    assert params == {"chat": [target], "error": ["google"]}

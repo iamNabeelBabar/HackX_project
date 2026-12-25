@@ -300,7 +300,8 @@ def test_warning_settings(kb, published_bot):
     start(guest(), public)
 
 
-def test_restricted_organization_publication(kb):
+@pytest.fixture
+def org_chat(kb):
     owner = kb.c
     owner.cookies.set("sb_session", "3")
     kb.route = kb.bot("organization")
@@ -318,10 +319,16 @@ def test_restricted_organization_publication(kb):
         )
     )
     public = API + "/shared/" + ok(owner.get(bot + "/publication"))["public_id"]
+    return bot, public
+
+
+def test_restricted_organization_publication(kb, org_chat):
+    owner = kb.c
+    bot, public = org_chat
     other = guest()
     assert other.get(public).status_code == 401
     other.cookies.set("sb_session", "4")
-    assert other.get(public).status_code == 404
+    assert other.get(public).status_code == 403
     assert other.get(bot + "/unanswered").status_code == 404
     assert (
         other.patch(bot + "/configuration", json={"status": "PAUSED"}).status_code
@@ -331,13 +338,21 @@ def test_restricted_organization_publication(kb):
     assert ok(owner.get(API + "/dashboard?workspace=organization"))["active"] == 1
     manager = guest()
     manager.cookies.set("sb_session", "2")
-    assert manager.get(public).status_code == 404
+    assert manager.get(public).status_code == 403
     ok(owner.put(bot + "/assignment", json={"user_id": 2}))
+    assert manager.get(public).status_code == 403
+    assert owner.get(public).status_code == 403
+    ok(
+        owner.post(
+            API + "/organization/chat-permissions/" + bot.split("/")[-1],
+            json={"email": "test2@example.org"},
+        )
+    )
     path = start(manager, public)
     assert manager.get(path).status_code == 200
-    assert owner.get(path).status_code == 404
+    assert owner.get(path).status_code == 403
     ok(owner.put(bot + "/assignment", json={"user_id": None}))
-    assert manager.get(path).status_code == 404
+    assert manager.get(path).status_code == 200
     assert manager.get(bot + "/publication").status_code == 404
 
 
@@ -376,3 +391,124 @@ def test_guest_rate_limit_survives_identity_change(published_bot):
     for _ in range(settings.chat_rate_per_minute):
         start(client, public)
     assert guest().post(public + "/conversations", json={}).status_code == 429
+
+
+def test_access_request_lifecycle(kb, org_chat, monkeypatch):
+    from app.models import User
+
+    bot, public = org_chat
+    queue = API + "/organization/chat-access"
+    request = public + "/access-request"
+    c, other = guest(), guest()
+    assert c.post(request).status_code == 401
+    with kb.make.begin() as db:
+        db.get(User, 2).kind = "unselected"
+    c.cookies.set("sb_session", "2")
+    other.cookies.set("sb_session", "4")
+    assert ok(c.get(request))["status"] == "NONE"
+    assert ok(c.post(request))["status"] == "PENDING"
+    assert ok(c.post(request))["status"] == "PENDING"
+    assert c.post(public + "/conversations", json={}).status_code == 403
+    assert c.get(queue).status_code == 403
+    assert ok(other.get(queue)) == []
+    rows = ok(kb.c.get(queue))
+    assert len(rows) == 1 and rows[0]["email"] == "test2@example.org"
+    decide = queue + "/" + rows[0]["id"]
+    approve = {"action": "APPROVE"}
+    assert other.post(decide, json=approve).status_code == 404
+    assert c.post(decide, json=approve).status_code == 403
+    emails = []
+    monkeypatch.setattr(mail, "send", lambda *args: emails.append(args))
+    assert ok(kb.c.post(decide, json=approve)) == {
+        "status": "APPROVED",
+        "notified": True,
+    }
+    assert kb.c.post(decide, json=approve).status_code == 409
+    assert len(emails) == 1 and emails[0][0] == rows[0]["email"]
+    assert (
+        settings.frontend_url.rstrip("/") + "/chat/" + public.split("/")[-1]
+        in emails[0][2]
+    )
+    assert ok(c.get(request))["status"] == "APPROVED"
+    assert ok(kb.c.get(queue + "?status=APPROVED"))[0]["notified_at"]
+    assert ok(kb.c.get(queue)) == []
+    path = start(c, public)
+    again = guest()
+    again.cookies.set("sb_session", "2")
+    assert again.get(path).status_code == 200
+    assert again.get(bot + "/publication").status_code == 404
+    assert other.get(path).status_code == 403
+    assert kb.c.get(path).status_code == 403
+    ok(kb.c.post(decide, json={"action": "REVOKE"}))
+    assert again.get(path).status_code == 403 and ask(again, path).status_code == 403
+    assert ok(c.get(request))["status"] == "REVOKED"
+    assert ok(c.post(request))["status"] == "PENDING"
+    ok(kb.c.post(decide, json={"action": "DECLINE"}))
+    assert ok(c.get(request))["status"] == "DECLINED" and len(emails) == 1
+    assert c.get(path).status_code == 403
+
+
+def test_approval_email_failure(kb, org_chat, monkeypatch):
+    from fastapi import HTTPException
+
+    bot, public = org_chat
+    queue = API + "/organization/chat-access"
+    c = guest()
+    c.cookies.set("sb_session", "2")
+    ok(c.post(public + "/access-request"))
+    decision = queue + "/" + ok(kb.c.get(queue))[0]["id"]
+
+    def offline(*args):
+        raise HTTPException(503, "Not sent")
+
+    monkeypatch.setattr(mail, "send", offline)
+    ok(kb.c.patch(bot + "/configuration", json={"status": "PAUSED"}))
+    assert kb.c.post(decision, json={"action": "APPROVE"}).status_code == 409
+    assert c.post(public + "/access-request").status_code == 404
+    ok(kb.c.patch(bot + "/configuration", json={"status": "PUBLISHED"}))
+    assert not ok(kb.c.post(decision, json={"action": "APPROVE"}))["notified"]
+    assert c.get(public).status_code == 200
+    sent = []
+    monkeypatch.setattr(mail, "send", lambda *args: sent.append(args))
+    assert ok(kb.c.post(decision, json={"action": "RESEND"}))["notified"]
+    assert kb.c.post(decision, json={"action": "RESEND"}).status_code == 409
+    assert len(sent) == 1
+    ok(kb.c.patch(bot + "/configuration", json={"visibility": "PRIVATE"}))
+    assert c.get(public).status_code == 404
+    assert c.post(public + "/access-request").status_code == 404
+
+
+def test_email_permission_before_signup(kb, org_chat):
+    from app.models import User
+
+    bot, public = org_chat
+    key = bot.split("/")[-1]
+    base = API + "/organization/chat-permissions"
+    path = base + "/" + key
+    other = guest()
+    other.cookies.set("sb_session", "4")
+    body = {"email": "NEW@example.org"}
+    assert other.post(path, json=body).status_code == 404
+    assert ok(other.get(base)) == []
+    assert kb.c.post(path, json={"email": "bad"}).status_code == 422
+    ok(kb.c.post(path, json=body))
+    assert kb.c.post(path, json={"email": "new@example.org"}).status_code == 409
+    assert ok(kb.c.get(base))[0]["people"] == 1
+    visitor = guest()
+    visitor.cookies.set("sb_session", "1")
+    assert visitor.get(public).status_code == 403
+    with kb.make.begin() as db:
+        db.get(User, 1).email = "new@example.org"
+    thread = start(visitor, public)
+    assert visitor.get(bot + "/publication").status_code == 404
+    queue = API + "/organization/chat-access"
+    row = ok(kb.c.get(queue + "?status=APPROVED&chatbot_id=" + key))[0]
+    assert row["email"] == "new@example.org"
+    assert (
+        row["name"] == row["email"]
+    )  # No registration lookup for admin-entered addresses.
+    ok(kb.c.post(queue + "/" + row["id"], json={"action": "REVOKE"}))
+    assert visitor.get(thread).status_code == 403
+    ok(kb.c.patch(bot + "/configuration", json={"visibility": "PUBLIC"}))
+    assert kb.c.post(path, json=body).status_code == 409
+    start(guest(), public)

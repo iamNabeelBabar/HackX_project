@@ -124,13 +124,15 @@ class UnansweredQuestion(Record, Base):
 class ChatAccessRequest(Record, Base):
     __tablename__ = "chat_access_requests"
     chatbot_id: Mapped[UUID] = mapped_column(ForeignKey(Chatbot.id))
-    user_id: Mapped[int] = mapped_column(ForeignKey(User.id))
+    user_id: Mapped[int | None] = mapped_column(ForeignKey(User.id))
+    email: Mapped[str]
     status: Mapped[str] = mapped_column(default="PENDING")
     reviewed_by: Mapped[int | None] = mapped_column(ForeignKey(User.id))
     reviewed_at: Mapped[datetime | None] = timestamp()
     notified_at: Mapped[datetime | None] = timestamp()
     __table_args__ = (
         UniqueConstraint("chatbot_id", "user_id", name="uq_chat_permission"),
+        UniqueConstraint("chatbot_id", "email", name="uq_chat_email"),
         CheckConstraint("status IN ('PENDING','APPROVED','DECLINED','REVOKED')"),
         Index("ix_chat_access_queue", "chatbot_id", "status", "created_at"),
     )

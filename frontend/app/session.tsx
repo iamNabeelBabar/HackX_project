@@ -12,6 +12,13 @@ const Session = createContext<Profile|null>(null);
 export const useProfile = () => useContext(Session);
 const signalKey = "shadowbyte:session-change";
 
+// Only permit the local shared chat route and an optional conversation UUID.
+export function chatTarget(value: string | null) {
+  const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+  const ids = value?.split("#");
+  return ids && ids.length <= 2 && ids.every(id => uuid.test(id)) ? ids.join("#") : "";
+}
+
 export function sessionChanged() {
   try { localStorage.setItem(signalKey, String(Date.now())); } catch { /* Focus refresh still works. */ }
 }
@@ -78,7 +85,11 @@ export function SessionProvider({children}:{children:ReactNode}) {
       redirect=path==="/organization/sign-up"?"/account-type":user.path;
     }
   }
-  useEffect(()=>{if(redirect)router.replace(redirect);},[redirect,router]);
+  useEffect(()=>{
+    if (!redirect) return;
+    const target = authPage && chatTarget(new URLSearchParams(location.search).get("chat"));
+    router.replace(target ? "/chat/" + target : redirect);
+  },[authPage,redirect,router]);
   if((protectedPage || authPage) && (user===undefined || redirect)){
     return <Access error={error}/>;
   }

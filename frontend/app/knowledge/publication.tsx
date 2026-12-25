@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Clipboard, Code2, ExternalLink } from "lucide-react";
 import { useResource } from "../account";
-import s from "./operations.module.css";
+import s from "./playground.module.css";
 export function Publication({ path }: { path: string }) {
   const { data, error, refresh } = useResource<{
     public_id: string | null;
@@ -32,27 +32,40 @@ export function Publication({ path }: { path: string }) {
     }
   }
   return (
-    <div className={s.bar}>
-      <b>
-        {data.status.replaceAll("_", " ")} · {data.visibility}
-      </b>
+    <div className={s.sharing}>
       {data.public_id && data.status === "PUBLISHED" && (
         <>
-          <button onClick={() => copy(false)}>
-            <Clipboard size={15} />
-            Copy Link
-          </button>
-          <a href={url} target="_blank" rel="noopener noreferrer">
-            Open Chatbot <ExternalLink size={14} />
-          </a>
+          <input
+            readOnly
+            aria-label="Chatbot link"
+            value={url}
+            onFocus={(e) => e.target.select()}
+          />
+          <div className={s.linkActions}>
+            <button onClick={() => copy(false)}>
+              <Clipboard size={15} />
+              Copy Link
+            </button>
+            <a href={url} target="_blank" rel="noopener noreferrer">
+              Open Chatbot <ExternalLink size={14} />
+            </a>
+          </div>
           {data.visibility === "PUBLIC" && (
             <button onClick={() => copy(true)}>
               <Code2 size={16} />
               Copy Embed Code
             </button>
           )}
+
           {copied && <small aria-live="polite">{copied}</small>}
         </>
+      )}
+      {data.status !== "PUBLISHED" && (
+        <small>
+          {data.status === "PAUSED"
+            ? "Reactivate to restore the existing link."
+            : "Add a purpose and indexed knowledge, then publish to get a link."}
+        </small>
       )}
     </div>
   );

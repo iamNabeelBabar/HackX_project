@@ -101,3 +101,11 @@ class AccessDecision(Strict):
 class AccessResult(Strict):
     status: RequestStatus
     notified: bool
+
+
+class PermissionBot(Strict):
+    id: UUID
+    name: str
+    status: str
+    visibility: str
+    people: int

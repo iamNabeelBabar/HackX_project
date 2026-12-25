@@ -122,7 +122,9 @@ async def start(request: Request, chat: str | None = None):
     callback_url = settings.api_url + "/auth/google/callback"
     try:
         # Keep the destination in the signed OAuth state for this tab only.
-        data = await google.create_authorization_url(callback_url, prompt="select_account")
+        data = await google.create_authorization_url(
+            callback_url, prompt="select_account"
+        )
         await google.save_authorize_data(
             request, redirect_uri=callback_url, chat_return=target, **data
         )

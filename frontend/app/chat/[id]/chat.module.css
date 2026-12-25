@@ -289,3 +289,20 @@
     gap: 7px;
   }
 }
+
+.notice .request {
+  color: white;
+  background: #bb3c0a;
+  border-color: transparent;
+}
+.notice .request:hover {
+  background: #9b3208;
+}
+.notice button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.notice small {
+  font-weight: 600;
+  color: #9b3208;
+}

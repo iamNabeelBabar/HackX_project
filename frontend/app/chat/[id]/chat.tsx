@@ -8,6 +8,8 @@ import {
   Check,
   Copy,
   History,
+  LockKeyhole,
+  Clock3,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -19,7 +21,6 @@ import s from "./chat.module.css";
 
 type Identity = {
   name: string;
-  avatar: string;
   welcome_message: string;
   starters: string[];
   authenticated: boolean;
@@ -54,13 +55,17 @@ export default function Chat() {
   const { id } = useParams<{ id: string }>();
   const path = "api/v1/shared/" + id;
   const identity = useResource<Identity>(path);
+  if (identity.status === 403)
+    return <RequestAccess key={id} path={path + "/access-request"} />;
   if (identity.error)
     return (
       <main className={s.notice}>
         <Bot size={32} />
-        <h1>Chat unavailable</h1>
+        <h1>
+          {identity.status === 401 ? "Sign in to continue" : "Chat unavailable"}
+        </h1>
         <p>{identity.error}</p>
-        {identity.error.includes("sign in") && (
+        {identity.status === 401 && (
           <a
             href={
               "/organization/sign-in?chat=" +
@@ -68,7 +73,7 @@ export default function Chat() {
             }
             target="_top"
           >
-            Sign in to continue
+            Sign in or create an account
           </a>
         )}
         <button onClick={identity.refresh}>Try again</button>
@@ -77,6 +82,81 @@ export default function Chat() {
   if (!identity.data) return <main className={s.notice}>Opening chat…</main>;
   return (
     <Room key={id} bot={identity.data} base={path + "/conversations"} id={id} />
+  );
+}
+
+type AccessState = {
+  name: string;
+  status: "NONE" | "PENDING" | "APPROVED" | "DECLINED" | "REVOKED";
+};
+function waitingForApproval(data: AccessState) {
+  return data.status === "PENDING";
+}
+
+function RequestAccess({ path }: { path: string }) {
+  const request = useResource<AccessState>(path, 15000, waitingForApproval);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState("");
+  const data = request.data;
+  const pending = data?.status === "PENDING";
+  const approved = data?.status === "APPROVED";
+  useEffect(() => {
+    if (approved) window.location.reload();
+  }, [approved]);
+  async function submit() {
+    setBusy(true);
+    setFailure("");
+    try {
+      await api<AccessState>(path, {});
+      request.refresh();
+    } catch (error) {
+      setFailure(message(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (request.error)
+    return (
+      <main className={s.notice}>
+        <p role="alert">{request.error}</p>
+        <button onClick={() => window.location.reload()}>Try again</button>
+      </main>
+    );
+  if (!data || approved)
+    return <main className={s.notice}>Checking access…</main>;
+  return (
+    <main className={s.notice}>
+      <span className={s.avatar}>{pending ? <Clock3 /> : <LockKeyhole />}</span>
+      <small>{data.name}</small>
+      <h1>
+        {pending
+          ? "Request pending"
+          : data.status === "DECLINED"
+            ? "Request declined"
+            : data.status === "REVOKED"
+              ? "Access removed"
+              : "Request chatbot access"}
+      </h1>
+      <p>
+        {pending
+          ? "Your request is with the organization administrator. Once approved, you can use this same link. We’ll email you when access is granted."
+          : "This chatbot requires administrator approval. Your name and account email will be shared with the organization administrator."}
+      </p>
+      {failure && <p role="alert">{failure}</p>}
+      {pending ? (
+        <button onClick={request.refresh} disabled={request.checking}>
+          <RefreshCw size={16} /> Check status
+        </button>
+      ) : (
+        <button
+          className={s.request}
+          disabled={busy || request.checking}
+          onClick={submit}
+        >
+          {busy || request.checking ? "Sending…" : "Request access"}
+        </button>
+      )}
+    </main>
   );
 }
 
@@ -231,13 +311,9 @@ function Room({ bot, base, id }: { bot: Identity; base: string; id: string }) {
       fail("Select the answer text to copy it manually.");
     }
   }
-  const avatar = (
-    <span className={s.avatar}>{bot.avatar || <Bot size={24} />}</span>
-  );
   return (
     <main className={s.room}>
       <header>
-        {avatar}
         <h1>{bot.name}</h1>
         <button
           disabled={busy}
@@ -314,7 +390,6 @@ function Room({ bot, base, id }: { bot: Identity; base: string; id: string }) {
         )}
         {!turns.length && !pending && (
           <section className={s.intro}>
-            {avatar}
             <h2>{bot.name}</h2>
             <p>{bot.welcome_message}</p>
             {bot.starters.map((q, i) => (

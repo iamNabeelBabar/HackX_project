@@ -1,7 +1,7 @@
 "use client";
 
 
-import { sessionChanged } from "../session";
+import { chatTarget, sessionChanged } from "../session";
 import Loading from "../loading";
 import GoogleIcon from "../google-icon";
 import Logo from "@/app/logo";
@@ -21,6 +21,8 @@ export default function AuthForm({ signUp }: { signUp: boolean }) {
 
 function Form({signUp}:{signUp:boolean}) {
   const params=useSearchParams();
+  const chat=chatTarget(params.get("chat"));
+  const query=chat ? "?chat="+encodeURIComponent(chat) : "";
   const [reset,setReset]=useState(false);
   const [busy,setBusy]=useState(false);
   const [sent,setSent]=useState("");
@@ -41,8 +43,7 @@ function Form({signUp}:{signUp:boolean}) {
       const path=signUp?"signup":reset?"reset":"signin";
       const result=await api<{path:string}>("auth/"+path,{email,password,code:values.get("code"),name:values.get("name"),accepted});
       sessionChanged();
-      const chat=new URLSearchParams(window.location.search).get("chat");
-      window.location.replace(chat && /^[a-f0-9-]{36}(#[a-f0-9-]{36})?$/.test(chat) ? "/chat/"+chat : result.path);
+      window.location.replace(chat ? "/chat/"+chat : result.path);
     } catch(e){setError(message(e));} finally{setBusy(false);}
   }
   const terms = useRef<HTMLDialogElement>(null);
@@ -75,7 +76,7 @@ function Form({signUp}:{signUp:boolean}) {
             <h1 className="text-center font-serif text-[clamp(1.625rem,min(3.3vw,5dvh),2.75rem)] leading-tight tracking-[-0.045em]">
               {signUp ? "Create your account" : reset?"Reset password":"Welcome Back"}
             </h1>
-            {!signUp && (
+            {chat && !reset ? <p className="mt-2 text-center text-sm text-zinc-600">You’ll return to the chatbot after signing {signUp ? "up" : "in"}. No workspace setup required.</p> : !signUp && (
               <p className="mt-1.5 text-center text-[13px] text-zinc-600">
                 {reset?"Enter your email and a new password.":"Enter your email and password to access your account."}
               </p>
@@ -147,14 +148,14 @@ function Form({signUp}:{signUp:boolean}) {
               </button>
             </form>
 
-            <button disabled={busy || (signUp && !accepted)} onClick={()=>window.location.assign(server+"/auth/google")} className="cursor-pointer disabled:opacity-50 mt-[clamp(8px,calc(3dvh-11px),12px)] flex h-[clamp(34px,5.5dvh,40px)] w-full items-center justify-center gap-2 rounded-lg border border-zinc-200 font-medium text-zinc-700 shadow-xs">
+            <button disabled={busy || (signUp && !accepted)} onClick={()=>window.location.assign(server+"/auth/google"+query)} className="cursor-pointer disabled:opacity-50 mt-[clamp(8px,calc(3dvh-11px),12px)] flex h-[clamp(34px,5.5dvh,40px)] w-full items-center justify-center gap-2 rounded-lg border border-zinc-200 font-medium text-zinc-700 shadow-xs">
               <GoogleIcon/>
               Sign {signUp ? "up" : "in"} with Google
             </button>
           </div>
         <p className="text-center text-[13px] text-zinc-600">
           {signUp ? "Already have an account?" : "Don’t have an account?"}{" "}
-          <Link className={action} href={signUp ? "/organization/sign-in" : "/organization/sign-up"}>
+          <Link className={action} href={(signUp ? "/organization/sign-in" : "/organization/sign-up")+query}>
             {signUp ? "Sign in" : "Sign up"}
           </Link>
         </p>

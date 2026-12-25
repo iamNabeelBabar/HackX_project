@@ -8,21 +8,35 @@ from app.models import User
 from app.models.knowledge import Chatbot
 from app.routers.dependencies import DB, Current, optional_user
 from app.routers.endpoint.chat import Limit, Offset, rate
+from app.schemas import Email
 from app.schemas.chat import (
     ChatMessageRequest,
     ChatMessageResponse,
     ConversationSummary,
 )
 from app.schemas.platform import (
+    AccessDecision,
+    AccessEntry,
+    AccessResult,
+    AccessState,
     Dashboard,
     Gap,
+    PermissionBot,
     Preferences,
     Publication,
     Rejection,
+    RequestStatus,
     Review,
     SharedBot,
 )
-from app.services import conversations, governance, knowledge, publishing, resolution
+from app.services import (
+    chat_access,
+    conversations,
+    governance,
+    knowledge,
+    publishing,
+    resolution,
+)
 from app.services.dashboard import dashboard
 from app.services.knowledge_scope import NamespaceResolver
 
@@ -51,6 +65,48 @@ Scope = Annotated[NamespaceResolver, Depends(owner)]
 @public.get("")
 def details(visitor: Visitor) -> SharedBot:
     return publishing.identity(visitor)
+
+
+@public.get("/access-request")
+def access_status(public_id: UUID, db: DB, user: Current) -> AccessState:
+    return chat_access.request_access(db, user, public_id)
+
+
+@public.post("/access-request")
+@limiter.limit(rate)
+def ask_for_access(
+    request: Request, public_id: UUID, db: DB, user: Current
+) -> AccessState:
+    return chat_access.request_access(db, user, public_id, submit=True)
+
+
+@router.get("/organization/chat-permissions")
+def permissions(db: DB, user: Current, offset: Offset = 0) -> list[PermissionBot]:
+    return chat_access.permissions(db, user, offset)
+
+
+@router.post("/organization/chat-permissions/{chatbot_id}", status_code=204)
+def grant(chatbot_id: UUID, data: Email, db: DB, user: Current):
+    chat_access.grant(db, user, chatbot_id, data.email)
+
+
+@router.get("/organization/chat-access")
+def access_requests(
+    db: DB,
+    user: Current,
+    status: RequestStatus = "PENDING",
+    offset: Offset = 0,
+    chatbot_id: UUID | None = None,
+) -> list[AccessEntry]:
+    return chat_access.requests(db, user, status, offset, chatbot_id)
+
+
+@router.post("/organization/chat-access/{key}")
+@limiter.limit(rate)
+def decide_access(
+    request: Request, key: UUID, data: AccessDecision, db: DB, user: Current
+) -> AccessResult:
+    return chat_access.decide(db, user, key, data.action)
 
 
 @public.get("/conversations", response_model=list[ConversationSummary])

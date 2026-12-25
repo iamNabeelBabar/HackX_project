@@ -5,6 +5,7 @@ import {
   Library,
   Bot,
   CircleHelp,
+  ScrollText,
   ShieldAlert,
   LayoutDashboard,
 } from "lucide-react";
@@ -16,6 +17,7 @@ const screens = [
   ["knowledge", "Knowledge Base", Library],
   ["overview", "Overview", LayoutDashboard],
   ["chatbots", "My Chatbots", Bot],
+  ["instructions", "Chatbot Instructions", ScrollText],
   ["questions", "Unanswered Questions", CircleHelp],
   ["rejected", "Rejected Questions", ShieldAlert],
   ["usage", "AI Usage", ChartColumn],

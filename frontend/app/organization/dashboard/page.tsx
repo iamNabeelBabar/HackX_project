@@ -17,6 +17,9 @@ import {
   School,
   Settings,
   ShieldAlert,
+  UserCheck,
+  ScrollText,
+  KeyRound,
 } from "lucide-react";
 import AIUsage from "../../knowledge/ai-usage";
 import KnowledgeBase from "../../knowledge/knowledge-base";
@@ -26,14 +29,19 @@ import { Access, useResource } from "../../account";
 import type { Registration } from "../workflow";
 import OrganizationDetails from "../organization-details";
 import styles from "./workspace.module.css";
+import AccessRequests from "./access-requests";
+import ChatPermissions from "./chat-permissions";
 
 const inter = Inter({ subsets: ["latin"] });
 
 const sections = [
   ["Overview", ChartNoAxesColumnIncreasing, "overview"],
   ["My Chatbots", Bot, "chatbots"],
+  ["Chatbot Instructions", ScrollText, "instructions"],
   ["Knowledge Base", Library, "knowledge"],
   ["Unanswered Questions", CircleHelp, "questions"],
+  ["Chatbot Permissions", KeyRound, "permissions"],
+  ["Access Requests", UserCheck, "access"],
   ["Rejected Questions", ShieldAlert, "rejected"],
   ["AI Usage", ChartNoAxesColumnIncreasing, "usage"],
   ["Settings", Settings, "settings"],
@@ -212,6 +220,10 @@ function Workspace({ org }: { org: Registration }) {
                 </a>
               </div>
             </>
+          ) : view === "permissions" ? (
+            <ChatPermissions />
+          ) : view === "access" ? (
+            <AccessRequests />
           ) : view === "usage" ? (
             <AIUsage workspace="organization" />
           ) : view === "knowledge" ? (

@@ -7,13 +7,12 @@ import {
   Power,
 } from "lucide-react";
 import { api, message } from "../api-client";
-import Policies from "./policies";
-import kit from "./knowledge.module.css";
+import { visibility, type Visibility } from "./visibility";
+
 import s from "./playground.module.css";
 
 export type Config = {
   name: string;
-  avatar: string;
   description: string;
   purpose: string;
   target_audience: string;
@@ -35,7 +34,7 @@ export type Config = {
   context_tokens: number;
   rerank: boolean;
   knowledge_types: string[];
-  visibility: string;
+  visibility: Visibility;
   warning_limit: number;
   suspension_days: number;
   warning_categories: string[];
@@ -54,15 +53,21 @@ export default function Configuration({
   cfg,
   organization,
   refresh,
+  busy,
+  working,
+  feedback,
+  previewTitle,
 }: {
   path: string;
   cfg: Config;
   organization: boolean;
   refresh: () => void;
+  busy: boolean;
+  working: (v: boolean) => void;
+  feedback: (v: string, failed?: boolean) => void;
+  previewTitle: (title: string) => void;
 }) {
-  const [busy, working] = useState(false);
-  const [failure, fail] = useState("");
-  const [saved, setSaved] = useState(false);
+  const [mode, setMode] = useState(cfg.visibility);
   function field(
     key: keyof Config,
     title: string,
@@ -96,6 +101,12 @@ export default function Configuration({
         ) : (
           <input
             name={key}
+            onChange={
+              key === "name"
+                ? (event) => previewTitle(event.target.value)
+                : undefined
+            }
+            maxLength={key === "name" ? 120 : undefined}
             type={typeof value === "number" ? "number" : "text"}
             required={
               typeof value === "number" || key === "name" || key === "language"
@@ -108,28 +119,31 @@ export default function Configuration({
     );
   }
   async function save(form: HTMLFormElement, status?: string) {
+    if (busy) return;
     working(true);
-    fail("");
+    feedback("");
     const fd = new FormData(form);
     const data = Object.fromEntries(
-      Object.entries(cfg).map(([key, value]) => {
-        const raw = String(fd.get(key) ?? "");
-        return [
-          key,
-          key === "knowledge_types" || key === "warning_categories"
-            ? fd.getAll(key)
-            : typeof value === "boolean"
-              ? fd.has(key)
-              : typeof value === "number"
-                ? Number(raw)
-                : Array.isArray(value)
-                  ? raw
-                      .split("\n")
-                      .map((t) => t.trim())
-                      .filter(Boolean)
-                  : raw,
-        ];
-      }),
+      Object.entries(cfg)
+        .filter(([key]) => form.elements.namedItem(key) !== null)
+        .map(([key, value]) => {
+          const raw = String(fd.get(key) ?? "");
+          return [
+            key,
+            key === "knowledge_types" || key === "warning_categories"
+              ? fd.getAll(key)
+              : typeof value === "boolean"
+                ? fd.has(key)
+                : typeof value === "number"
+                  ? Number(raw)
+                  : Array.isArray(value)
+                    ? raw
+                        .split("\n")
+                        .map((t) => t.trim())
+                        .filter(Boolean)
+                    : raw,
+          ];
+        }),
     );
     try {
       await api(
@@ -137,10 +151,10 @@ export default function Configuration({
         { ...data, status: status || data.status },
         "PATCH",
       );
-      setSaved(true);
+      feedback("Changes saved");
       refresh();
     } catch (e) {
-      fail(message(e));
+      feedback(message(e), true);
     } finally {
       working(false);
     }
@@ -149,7 +163,12 @@ export default function Configuration({
     <aside className={s.stack}>
       <form
         className={s.stack}
-        onChange={() => setSaved(false)}
+        id="chatbot-configuration"
+        onInvalidCapture={(e) => {
+          const section = (e.target as HTMLElement).closest("details");
+          if (section) section.open = true;
+        }}
+        onChange={() => feedback("Unsaved changes")}
         onSubmit={(e) => {
           e.preventDefault();
           const button = (e.nativeEvent as SubmitEvent).submitter;
@@ -159,39 +178,15 @@ export default function Configuration({
           );
         }}
       >
-        <button
-          hidden
-          type="submit"
-          style={{ display: "none" }}
-          disabled={busy}
-        >
-          Save
-        </button>
-        <button
-          className={kit.primary}
-          disabled={busy}
-          value={cfg.status === "PUBLISHED" ? "PAUSED" : "PUBLISHED"}
-        >
-          {cfg.status === "PUBLISHED"
-            ? "Pause chatbot"
-            : cfg.status === "PAUSED"
-              ? "Reactivate chatbot"
-              : "Publish chatbot"}
-        </button>
-        <small>
-          Publishing saves all fields. Set a purpose, choose visibility and
-          index knowledge first.
-        </small>
         <details className={s.group} open>
           <summary>
             <Settings2 size={16} />
-            Identity <ChevronDown size={15} />
+            Chatbot details <ChevronDown size={15} />
           </summary>
           <div className={s.stack}>
-            {field("name", "Chatbot name")}
-            {field("avatar", "Avatar · emoji or initials")}
-            {field("description", "Description", undefined, true)}
+            {field("name", "Chatbot title")}
             {field("purpose", "Purpose")}
+            {field("description", "Description", undefined, true)}
             {field("target_audience", "Target audience")}
           </div>
         </details>
@@ -210,17 +205,40 @@ export default function Configuration({
               "PAUSED",
               "ARCHIVED",
             ])}
-            {field(
-              "visibility",
-              "Visibility",
-              organization || cfg.visibility === "ORGANIZATION"
-                ? ["PRIVATE", "ORGANIZATION", "AUTHENTICATED", "PUBLIC"]
-                : ["PRIVATE", "AUTHENTICATED", "PUBLIC"],
+            <label>
+              Who can use this chatbot?
+              <select
+                name="visibility"
+                value={mode}
+                onChange={(e) => setMode(e.target.value as Visibility)}
+              >
+                {(Object.keys(visibility) as Visibility[])
+                  .filter(
+                    (v) =>
+                      v !== "ORGANIZATION" ||
+                      organization ||
+                      cfg.visibility === "ORGANIZATION",
+                  )
+                  .map((v) => (
+                    <option key={v} value={v}>
+                      {visibility[v].label}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <small>{visibility[mode].description}</small>
+            {mode === "ORGANIZATION" && organization && (
+              <small>
+                Save changes before managing emails in{" "}
+                <a
+                  className="font-semibold text-orange-800"
+                  href="#permissions"
+                >
+                  Chatbot Permissions
+                </a>
+                .
+              </small>
             )}
-            <small>
-              Public allows guests. Authenticated requires sign-in. Private and
-              organization access are limited to authorized managers.
-            </small>
             {field("warning_limit", "Warnings before suspension")}
             {field("suspension_days", "Suspension days")}
             <small>Count only confirmed high-risk requests</small>
@@ -242,12 +260,12 @@ export default function Configuration({
         <details className={s.group}>
           <summary>
             <SlidersHorizontal size={16} />
-            Behavior <ChevronDown size={15} />
+            Welcome & style <ChevronDown size={15} />
           </summary>
           <div className={s.stack}>
             {field("welcome_message", "Welcome message", undefined, true)}
             {field("starters", "Starters · one per line")}
-            {field("instructions", "Custom instructions", undefined, true)}
+
             {field("tone", "Tone", [
               "Professional",
               "Friendly",
@@ -258,10 +276,6 @@ export default function Configuration({
             ])}
             {field("length", "Length", ["Short", "Balanced", "Detailed"])}
             {field("language", "Language")}
-            {field("allowed_topics", "Allowed topics · one per line")}
-            {field("restricted_topics", "Restricted topics · one per line")}
-            {field("rejection", "Rejection message", undefined, true)}
-            {field("fallback", "Fallback message", undefined, true)}
             {field("memory_turns", "Recent questions · 0–10")}
           </div>
         </details>
@@ -290,13 +304,7 @@ export default function Configuration({
             {field("show_citations", "Show citations")}
           </div>
         </details>
-        <button className={kit.primary + " " + s.save} disabled={busy}>
-          {busy ? "Saving…" : "Save configuration"}
-        </button>
-        {saved && <small role="status">Configuration saved</small>}
-        {failure && <div role="alert">{failure}</div>}
       </form>
-      <Policies path={path + "/policies"} label="Chatbot policies" />
       {organization && (
         <details className={s.group}>
           <summary>Assigned manager</summary>
@@ -321,7 +329,7 @@ export default function Configuration({
                 );
                 alert("Assignment updated.");
               } catch (e) {
-                fail(message(e));
+                feedback(message(e), true);
               }
             }}
           >

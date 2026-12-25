@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowUp,
-  Bot,
+  Save,
+  Pause,
+  Send,
+  Radio,
   ChartNoAxesColumn,
   ChevronDown,
   FlaskConical,
@@ -13,6 +16,7 @@ import { api, message } from "../api-client";
 import { useResource } from "../account";
 import { root } from "./client";
 import Configuration, { type Config } from "./configuration";
+import { visibility } from "./visibility";
 import { Publication } from "./publication";
 import kit from "./knowledge.module.css";
 import s from "./playground.module.css";
@@ -46,74 +50,104 @@ type Report = {
   requests: number;
 };
 const base = "api/v1/conversations/";
-function Insights({ id }: { id?: string }) {
+function Insights({
+  id,
+  cfg,
+  path,
+}: {
+  id?: string;
+  cfg: Config;
+  path: string;
+}) {
   const {
     data: r,
     error,
     refresh,
   } = useResource<Report>(id ? "api/v1/messages/" + id + "/insights" : null);
   return (
-    <details id="response-insights" className={s.group} open>
-      <summary>
-        <ChartNoAxesColumn size={17} />
-        Response insights
-        <ChevronDown size={14} />
-      </summary>
-      {error ? (
-        <div role="alert">
-          {error}
-          <button onClick={refresh}>Retry</button>
-        </div>
-      ) : !r ? (
-        <p>
-          {id
-            ? "Loading insights…"
-            : "Send a test message to inspect the response."}
-        </p>
-      ) : (
-        <>
-          <dl>
-            {Object.entries({
-              Intent: r.intent,
-              Policy: r.policy_decision,
-              Evidence: r.evidence_status,
-              Validation: r.validation,
-              Fallback: r.fallback_reason,
-              Requests: r.requests,
-              "Input tokens": r.input_tokens,
-              "Output tokens": r.output_tokens,
-              "Embedding tokens": r.embedding_tokens,
-              "Est. cost":
-                r.cost === null
-                  ? "Unavailable"
-                  : "$" + Number(r.cost).toFixed(8),
-              Latency: r.latency_ms + " ms",
-            }).map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{String(v ?? "—").replaceAll("_", " ")}</dd>
-              </div>
-            ))}
-          </dl>
-          {r.validation_issue && <p>Verification feedback — {r.validation_issue}</p>}
-          <b>Retrieved sources</b>
-          {r.sources.length === 0 ? (
-            <small>No passages used</small>
-          ) : (
-            r.sources.map((p) => (
-              <article key={p.chunk_id}>
-                {p.title}
-                <small>
-                  v{p.version}
-                  {p.page ? " · p. " + p.page : ""} · cosine{" "}
-                  {p.score.toFixed(3)}
-                </small>
-              </article>
-            ))
-          )}
-        </>
-      )}
-    </details>
+    <aside id="response-insights" className={s.insights}>
+      <div className={s.group}>
+        <h2 className={s.row}>
+          <Radio size={17} />
+          Access & sharing
+        </h2>
+        <p>{visibility[cfg.visibility].description}</p>
+        <Publication key={cfg.status + cfg.visibility} path={path} />
+        <dl>
+          <div>
+            <dt>Sources in replies</dt>
+            <dd>{cfg.show_citations ? "Visible" : "Hidden"}</dd>
+          </div>
+          <div>
+            <dt>Response tone</dt>
+            <dd>{cfg.tone}</dd>
+          </div>
+        </dl>
+      </div>
+      <details className={s.group} open>
+        <summary>
+          <ChartNoAxesColumn size={17} />
+          Response insights
+          <ChevronDown size={14} />
+        </summary>
+        {error ? (
+          <div role="alert">
+            {error}
+            <button onClick={refresh}>Retry</button>
+          </div>
+        ) : !r ? (
+          <p>
+            {id
+              ? "Loading insights…"
+              : "Send a test message to inspect the response."}
+          </p>
+        ) : (
+          <>
+            <dl>
+              {Object.entries({
+                Intent: r.intent,
+                Policy: r.policy_decision,
+                Evidence: r.evidence_status,
+                Validation: r.validation,
+                Fallback: r.fallback_reason,
+                Requests: r.requests,
+                "Input tokens": r.input_tokens,
+                "Output tokens": r.output_tokens,
+                "Embedding tokens": r.embedding_tokens,
+                "Est. cost":
+                  r.cost === null
+                    ? "Unavailable"
+                    : "$" + Number(r.cost).toFixed(8),
+                Latency: r.latency_ms + " ms",
+              }).map(([k, v]) => (
+                <div key={k}>
+                  <dt>{k}</dt>
+                  <dd>{String(v ?? "—").replaceAll("_", " ")}</dd>
+                </div>
+              ))}
+            </dl>
+            {r.validation_issue && (
+              <p>Verification feedback — {r.validation_issue}</p>
+            )}
+            <b>Retrieved sources</b>
+            {r.sources.length === 0 ? (
+              <small>No passages used</small>
+            ) : (
+              r.sources.map((p) => (
+                <article key={p.chunk_id}>
+                  {p.title}
+                  <small>
+                    v{p.version}
+                    {p.page ? " · p. " + p.page : ""} · cosine{" "}
+                    {p.score.toFixed(3)}
+                  </small>
+                </article>
+              ))
+            )}
+          </>
+        )}
+      </details>
+    </aside>
   );
 }
 
@@ -303,7 +337,10 @@ function Chat({ path, cfg }: { path: string; cfg: Config }) {
           )}
           {!turns.length && !pending && (
             <div className={s.welcome}>
-              <span>{cfg.avatar || <Bot size={26} />}</span>
+              <div className={s.badge}>
+                <FlaskConical size={14} />
+                Private preview
+              </div>
               <h2>{cfg.name}</h2>
               <p>{cfg.welcome_message}</p>
               {cfg.starters.map((q, i) => (
@@ -333,9 +370,10 @@ function Chat({ path, cfg }: { path: string; cfg: Config }) {
                   onClick={() => {
                     inspect(t.id);
                     const panel = document.getElementById("response-insights");
-                    if (panel instanceof HTMLDetailsElement) {
-                      panel.open = true;
-                      panel.scrollIntoView({ block: "nearest" });
+                    if (panel) {
+                      const detail = panel.querySelector("details");
+                      if (detail) detail.open = true;
+                      detail?.scrollIntoView({ block: "nearest" });
                     }
                   }}
                 >
@@ -389,7 +427,7 @@ function Chat({ path, cfg }: { path: string; cfg: Config }) {
         </form>
         <small>Private test · AI requests count toward usage.</small>
       </section>
-      <Insights id={focus || latest} />
+      <Insights id={focus || latest} cfg={cfg} path={path} />
     </>
   );
 }
@@ -407,24 +445,68 @@ export default function Playground({
 }) {
   const path = root + "/" + id;
   const config = useResource<Config>(path + "/configuration");
+  const [busy, working] = useState(false);
+  const [draftTitle, previewTitle] = useState<string>();
+  const [notice, setNotice] = useState({ text: "", failed: false });
+  function feedback(text: string, failed = false) {
+    setNotice({ text, failed });
+  }
+  const cfg = config.data;
+  const live = cfg?.status === "PUBLISHED";
   return (
-    <div className={kit.base}>
-      <div className={s.row}>
-        <button onClick={back}>
-          <ArrowLeft size={16} />
-          {backLabel}
-        </button>
-        <span className={s.badge}>
-          <FlaskConical size={15} />
-          Private test
-        </span>
+    <div className={kit.base + " " + s.studio}>
+      <div className={s.top}>
+        <div className={s.heading}>
+          <div className={s.row}>
+            <button className={s.back} onClick={back}>
+              <ArrowLeft size={15} />
+              {backLabel}
+            </button>
+            {!notice.failed && (
+              <span aria-live="polite" className={s.feedback}>
+                {notice.text}
+              </span>
+            )}
+          </div>
+          <div className={s.row}>
+            <h1>Configure & publish</h1>
+            {cfg && (
+              <span className={s.state} data-live={live}>
+                {cfg.status.toLowerCase().replaceAll("_", " ")}
+              </span>
+            )}
+          </div>
+        </div>
+        {cfg && (
+          <div className={s.actions}>
+            <button
+              form="chatbot-configuration"
+              disabled={busy}
+              className={live ? kit.primary : ""}
+            >
+              <Save size={16} />
+              {busy ? "Saving…" : "Save changes"}
+            </button>
+            <button
+              form="chatbot-configuration"
+              disabled={busy}
+              className={live ? s.pause : kit.primary}
+              value={live ? "PAUSED" : "PUBLISHED"}
+            >
+              {live ? <Pause size={15} /> : <Send size={15} />}
+              {live
+                ? "Pause chatbot"
+                : cfg.status === "PAUSED"
+                  ? "Reactivate chatbot"
+                  : "Publish chatbot"}
+            </button>
+          </div>
+        )}
       </div>
-      <h1>Chatbot playground</h1>
-      {config.data && (
-        <Publication
-          key={config.data.status + config.data.visibility}
-          path={path}
-        />
+      {notice.failed && (
+        <div role="alert" className={s.feedback}>
+          {notice.text}
+        </div>
       )}
       {config.error ? (
         <div role="alert">
@@ -436,12 +518,23 @@ export default function Playground({
       ) : (
         <div className={s.layout}>
           <Configuration
+            key={config.data.visibility}
             cfg={config.data}
+            busy={busy}
+            working={working}
+            feedback={feedback}
+            previewTitle={previewTitle}
             organization={organization}
             path={path}
             refresh={config.refresh}
           />
-          <Chat path={path} cfg={config.data} />
+          <Chat
+            path={path}
+            cfg={{
+              ...config.data,
+              name: draftTitle?.trim() || config.data.name,
+            }}
+          />
         </div>
       )}
     </div>

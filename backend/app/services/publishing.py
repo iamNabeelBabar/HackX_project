@@ -9,7 +9,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from app.core.config import settings
 from app.models import Organization, now
-from app.models.chat import ChatAccess
+from app.models.chat import ChatAccess, ChatAccessRequest
 from app.models.knowledge import Chatbot
 from app.schemas.platform import SharedBot
 from app.services import governance
@@ -32,19 +32,18 @@ class Audience:
         return self.user.id if self.user else None
 
 
-def resolve(db, public_id, user):
-    bot = db.scalar(
+def published(db, public_id, user, *, lock=False):
+    query = (
         select(Chatbot)
         .where(Chatbot.public_id == public_id)
         .execution_options(populate_existing=True)
     )
+    bot = db.scalar(query.with_for_update() if lock else query)
     if not bot or bot.configuration.get("status") != "PUBLISHED":
         raise HTTPException(404, "This chatbot is unavailable or paused.")
     visibility = bot.configuration.get("visibility", "PRIVATE")
     if visibility != "PUBLIC" and not user:
         raise HTTPException(401, "Please sign in to open this chatbot.")
-    if visibility not in ("PUBLIC", "AUTHENTICATED"):
-        governance.access(db, user, bot.id)
     owner = bot.owner_id
     if bot.organization_id:
         owner = db.scalar(
@@ -56,6 +55,24 @@ def resolve(db, public_id, user):
         if not owner:
             raise HTTPException(404, "This chatbot is unavailable.")
     return bot, NamespaceResolver(bot.id, owner, bot.organization_id)
+
+
+def resolve(db, public_id, user):
+    bot, scope = published(db, public_id, user)
+    visibility = bot.configuration.get("visibility", "PRIVATE")
+    if visibility == "ORGANIZATION" and bot.organization_id:
+        approved = db.scalar(
+            select(ChatAccessRequest.id).where(
+                ChatAccessRequest.chatbot_id == bot.id,
+                ChatAccessRequest.email == user.email.lower(),
+                ChatAccessRequest.status == "APPROVED",
+            )
+        )
+        if not approved:
+            raise HTTPException(403, "This chatbot requires administrator approval.")
+    elif visibility not in ("PUBLIC", "AUTHENTICATED"):
+        governance.access(db, user, bot.id)
+    return bot, scope
 
 
 def visitor(db, public_id, user, token):
