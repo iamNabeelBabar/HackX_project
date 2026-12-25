@@ -67,5 +67,7 @@ async def suggest_purpose(
     request: Request, data: SuggestionInput, user: Current, db: DB
 ):
     # Release the authentication read transaction before waiting on OpenAI.
+    actor=user.id
+    org=db.scalar(select(Organization.id).where(Organization.user_id==actor))
     db.rollback()
-    return await purpose.suggest(data.organization_description, data.type_label)
+    return await purpose.suggest(data.organization_description, data.type_label,db=db,actor=actor,organization_id=org)

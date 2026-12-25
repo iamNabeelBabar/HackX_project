@@ -12,7 +12,7 @@ from app.utils.security import digest, is_admin
 DB = Annotated[Session, Depends(database)]
 
 
-def authenticated(request: Request, db: DB):
+def optional_user(request: Request, db: DB):
     token = request.cookies.get("sb_session")
     row = (
         token
@@ -23,11 +23,18 @@ def authenticated(request: Request, db: DB):
         ).first()
     )
     if not row:
-        raise HTTPException(401, "Sign in to continue. Your session may have expired.")
+        return None
     user, expires = row
     if expires.tzinfo is None:
         expires = expires.replace(tzinfo=UTC)
     request.state.session_seconds = max(1, int((expires - now()).total_seconds()))
+    return user
+
+
+def authenticated(request: Request, db: DB):
+    user = optional_user(request, db)
+    if not user:
+        raise HTTPException(401, "Sign in to continue. Your session may have expired.")
     return user
 
 

@@ -1,7 +1,11 @@
 from alembic import context
 
 from app.db.session import engine
-from app.models import Base
+from app.models import (
+    Base,
+    chat,  # noqa: F401 - register conversation tables
+    knowledge,  # noqa: F401 - register knowledge tables
+)
 
 with engine.connect() as connection:
     from sqlalchemy.schema import CreateSchema

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Bell, Sun, Moon, Search, LogOut, PanelLeftOpen, PanelLeftClose, ChevronRight, ChevronDown, X, Settings, Zap, ArrowUpRight } from "lucide-react";
+import { Bell, Sun, Moon, Search, LogOut, PanelLeftOpen, PanelLeftClose, ChevronRight, ChevronDown, X, Settings, Zap } from "lucide-react";
 import Link from "next/link";
 import Logo from "@/app/logo";
 import { api, message } from "../api-client";
@@ -9,8 +9,10 @@ import { signOut } from "../session";
 import { Access, useResource } from "../account";
 import { Users, Pages, type Overview } from "./users";
 import { Requests, RequestDrawer } from "./requests";
-import { actions, navigation, reports, activity } from "./data";
-import { Analytics } from "./charts";
+import AIUsage from "../knowledge/ai-usage";
+import Policies from "../knowledge/policies";
+import { actions, navigation } from "./data";
+import { Metrics } from "../knowledge/operations";
 import "./dashboard.css";
 
 function Modal({ title, close, children }: {title:string; close:()=>void; children:ReactNode}) {
@@ -67,11 +69,9 @@ export default function SuperAdmin() {
   }));
   const pending=data?.counts.pending??0;
   const selected = queue.find(item => item.id === detail);
-  const report = reports.find(([name]) => name === detail);
   const results = [
     ...navigation.map(({label},index) => ({label, run:()=>navigate(index)})),
     ...queue.map(item => ({label:item.name,run:()=>open(item.id)})),
-    ...reports.map(([label]) => ({label,run:()=>open(label)})),
   ].filter(item => item.label.toLowerCase().includes(query.trim().toLowerCase())).slice(0,7);
 
   useEffect(() => {
@@ -113,13 +113,8 @@ export default function SuperAdmin() {
   function navigate(index:number) {
     if(index!==active)window.history.pushState(null,"",index?"#"+encodeURIComponent(navigation[index].label):location.pathname);
     setActive(index); setMenu(""); setMobile(false); setQuery("");
-    const {target,label} = navigation[index];
     if (index === 2) {setOrgSearch("");setTerm("");setStatus("pending");setPage(1);}
-    if (target) requestAnimationFrame(()=>{
-      if(["assistants","resources"].includes(target))document.getElementById(target)?.scrollIntoView();
-      else window.scrollTo(0,0);
-    });
-    else notify(label + " is outside this overview demo.");
+    window.scrollTo(0,0);
   }
   function logout() {
     setMenu(""); setMobile(false); setDetail("logout");
@@ -138,15 +133,15 @@ export default function SuperAdmin() {
   }
   function toggle(name:string) { setMenu(menu === name ? "" : name); }
   const view=navigation[active].target;
-  const overview=!["users","approvals","reports","activity"].includes(view??"");
+  const overview=view==="overview";
   const nav = <nav aria-label="Super Admin">
     <div className="flex min-h-[58px] items-center justify-between gap-2">
       <div className="brand"><Logo/><span>ShadowByte AI</span></div>
       <button className="toggle" aria-label={collapsed?"Expand sidebar":"Collapse sidebar"} aria-expanded={!collapsed} onClick={()=>setCollapsed(!collapsed)}>{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</button>
       <button className="close-nav" aria-label="Close navigation" onClick={()=>setMobile(false)}><PanelLeftClose/></button>
     </div>
-    {navigation.map(({label,icon:Icon},i) => <div key={label} className={[3,6,9].includes(i)?"extra":""}>
-      {[1,6,10].includes(i) && <div className="divider"/>}
+    {navigation.map(({label,icon:Icon},i) => <div key={label} >
+      {[1,3].includes(i) && <div className="divider"/>}
       <button aria-label={label} title={label} aria-current={active===i ? "location" : undefined} onClick={()=>navigate(i)}>
         <Icon/><span>{label}</span>
       </button>
@@ -183,11 +178,10 @@ export default function SuperAdmin() {
         </div>
         <button className="icon" aria-label={dark?"Light mode":"Dark mode"} onClick={()=>setDark(!dark)}>{dark?<Sun/>:<Moon/>}</button>
         <div className="relative" data-popup="">
-          <button className="icon relative" aria-label="Notifications" aria-expanded={menu==="alerts"} onClick={()=>toggle("alerts")}><Bell/>{!read && <i className="absolute top-1 right-2 size-2 rounded-full bg-orange-500"/>}</button>
+          <button className="icon relative" aria-label="Notifications" aria-expanded={menu==="alerts"} onClick={()=>toggle("alerts")}><Bell/>{pending>0 && !read && <i className="absolute top-1 right-2 size-2 rounded-full bg-orange-500"/>}</button>
           {menu==="alerts" && <div className="popup">
             <b>Notifications</b>
             <button onClick={()=>navigate(2)}>{pending} organization requests pending</button>
-            <button onClick={()=>navigate(7)}>23 sample reports awaiting review</button>
             <button className="link" disabled={read} onClick={()=>{setRead(true);notify("Notifications marked as read");}}>{read?"All read":"Mark all as read"}</button>
           </div>}
         </div>
@@ -196,14 +190,16 @@ export default function SuperAdmin() {
             <span className="grid size-9 place-items-center rounded-full bg-orange-100 text-sm font-bold text-orange-900">SA</span><ChevronDown size={15} className="hidden sm:block"/>
           </button>
           {menu==="profile" && <div className="popup"><b>Super Admin</b>
-            <button onClick={()=>navigate(10)}><Settings/>Settings</button><button onClick={logout}><LogOut/>Logout</button></div>}
+            <button onClick={()=>navigate(4)}><Settings/>Chat policies</button><button onClick={logout}><LogOut/>Logout</button></div>}
         </div>
       </header>
 
       <main id="overview" className="mx-auto max-w-[1600px] space-y-6 p-4 sm:p-6 2xl:p-8">
-        {view!=="users" && <div className="flex flex-wrap items-center justify-between gap-4">
+        {view==="usage"&&<AIUsage workspace="platform"/>}
+        {view==="policies"&&<Policies path="api/v1/admin/policies" label="Platform policies" platform/>}
+        {view!=="users" && view!=="usage" && view!=="policies" && <div className="flex flex-wrap items-center justify-between gap-4">
           <div><h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">{overview?"Welcome back, Super Admin":navigation[active].label}</h1>
-            {view==="approvals"?<p className="muted mt-1 text-sm">Review registration requests and manage organization access.</p>:<p className="muted mt-1 text-sm">ShadowByte AI · Version 1 <span className="demo" title="Accounts and approvals are live. Charts and platform usage are samples.">Demo</span></p>}
+            {view==="approvals"?<p className="muted mt-1 text-sm">Review registration requests and manage organization access.</p>:<p className="muted mt-1 text-sm">Platform activity across all workspaces</p>}
           </div>
           <div className="relative" data-popup="">
             <button className="primary" aria-expanded={menu==="actions"} onClick={()=>toggle("actions")}><Zap size={17}/>Quick Actions<ChevronDown size={16}/></button>
@@ -213,21 +209,13 @@ export default function SuperAdmin() {
             })}</div>}
           </div>
         </div>}
-        {overview && <Analytics totals={[data.total,data.individuals,data.counts.approved??0]} count={pending} review={navigate}/>}
+        {overview && <><section className="panel flex flex-wrap items-center gap-5">
+        <b>{data.total.toLocaleString()} accounts</b><span>{data.individuals.toLocaleString()} individuals</span><span>{data.counts.approved??0} approved organizations</span><button className="link" onClick={()=>navigate(2)}>Review requests ({pending})</button>
+        </section><Metrics workspace="platform"/></>}
         {view==="approvals" && <Requests items={queue.map(row=>row.fields)} counts={data.counts} status={status}
           filter={key=>{setStatus(key);setPage(1);}} search={orgSearch} onSearch={setOrgSearch} open={open} loading={!current}>
           {current && <Pages page={page} size={current.size} total={current.matched??current.counts[status]??0} change={setPage}/>}
         </Requests>}
-          {view==="activity" && <section className="panel" id="activity"><h2 className="mb-3">Sample Platform Activity</h2>
-            {activity.map(([Icon,text,time])=><div className="row" key={text}><Icon className="muted" size={18}/>
-              <div className="min-w-0 flex-1">{text}<p className="muted text-xs">{time}</p></div></div>)}
-          </section>}
-          {view==="reports" && <section className="panel" id="reports"><h2 className="mb-3">Recent Reports · Sample</h2>
-            {reports.map(([name,priority,status])=><div className="row" key={name}>
-              <div className="mr-auto flex-1 basis-40"><b>{name}</b><p className="muted text-xs">{priority} priority · {status}</p></div>
-              <button className="link flex items-center gap-1" onClick={()=>open(name)}>View Details<ArrowUpRight size={14}/></button>
-            </div>)}
-          </section>}
         {view==="users" && <Users/>}
       </main>
     </div>
@@ -239,7 +227,6 @@ export default function SuperAdmin() {
         <button className="outline-btn disabled:opacity-50" disabled={saving||!reason.trim()} onClick={()=>decide(selected.id,"rejected")}>Reject request</button>
       </div>}
     </RequestDrawer>}
-    {report && <Modal title={report[0]} close={()=>setDetail("")}><p className="muted mb-3">{report[1]} priority · {report[2]}</p>{report[3]}</Modal>}
     {detail==="logout" && <Modal title="Sign out?" close={()=>setDetail("")}><p>This will end your current session.</p>
       <div className="mt-5 flex gap-3"><button className="outline-btn" onClick={()=>setDetail("")}>Cancel</button><button className="primary" onClick={async()=>{try{await signOut();}catch(e){setDetail("");notify(message(e));}}}>Logout</button></div></Modal>}
   </div>;

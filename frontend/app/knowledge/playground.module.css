@@ -1,0 +1,240 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(210px, 0.9fr) minmax(340px, 2fr) minmax(
+      220px,
+      1fr
+    );
+  gap: 16px;
+  align-items: start;
+}
+.layout > *,
+.stack > *,
+.chat > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.stack,
+.group,
+.chat {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.layout > aside {
+  padding: 0;
+}
+.save {
+  position: sticky;
+  bottom: 10px;
+  z-index: 1;
+}
+.group,
+.chat {
+  padding: 16px;
+  border-radius: 15px;
+  border: 1px solid var(--line);
+  background: white;
+}
+.group > summary {
+  border: none;
+  padding: 0;
+  justify-content: flex-start;
+  min-height: 28px;
+  width: 100%;
+  font-weight: 650;
+}
+.group > summary svg:last-child:not(:first-child) {
+  margin-left: auto;
+}
+.group[open] > summary svg:last-child:not(:first-child) {
+  transform: rotate(180deg);
+}
+.group[open] > summary {
+  margin-bottom: 10px;
+}
+.group label {
+  display: block;
+  font-size: 13px;
+  font-weight: 550;
+}
+.group label :is(select, textarea, input:not([type="checkbox"])) {
+  width: 100%;
+  margin-top: 5px;
+}
+.group article {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+.group dl {
+  margin: 0 0 12px;
+  font-size: 12px;
+}
+.group dl div {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 10px 0;
+  border-bottom: 1px solid #f0f1f1;
+}
+.group dt {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.group dd {
+  margin: 0;
+  text-align: right;
+  font-size: 11px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.row,
+.tools,
+.composer,
+.badge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.row select {
+  flex: 1 1 134px;
+}
+.badge {
+  color: #a13c11;
+  background: #fff0e6;
+  border-radius: 30px;
+  padding: 6px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  margin-left: auto;
+}
+.tools:empty {
+  display: none;
+}
+.tools button,
+.answer button {
+  border: none;
+  padding: 3px 6px;
+  min-height: 27px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.answer button[aria-pressed="true"] {
+  color: var(--accent);
+  background: #fff3eb;
+}
+.log {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  height: clamp(340px, 52vh, 620px);
+  overflow: auto;
+  padding: 14px 4px;
+  border-top: 1px solid var(--line);
+  scrollbar-width: thin;
+}
+.welcome {
+  margin: auto;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  max-width: 95%;
+}
+.welcome span {
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  padding: 14px;
+  min-width: 56px;
+  background: #ffede2;
+  color: var(--accent);
+  font-weight: 700;
+}
+.welcome p {
+  white-space: pre-wrap;
+  margin-bottom: 10px;
+}
+.answer,
+.user {
+  max-width: 90%;
+  white-space: pre-wrap;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.user {
+  background: #f2f4f7;
+  align-self: flex-end;
+  padding: 10px 16px;
+  border-radius: 16px 16px 4px 16px;
+}
+.answer small:first-child,
+.user small {
+  color: var(--ink);
+  font-weight: 650;
+  margin-bottom: 4px;
+}
+.answer small:not(:first-child) {
+  padding: 6px 0;
+}
+.answer svg {
+  display: inline;
+  vertical-align: middle;
+}
+.composer {
+  border: 1px solid #cfd3da;
+  border-radius: 14px;
+  padding: 6px;
+  align-items: flex-end;
+  flex-wrap: nowrap;
+}
+.composer textarea {
+  flex: 1;
+  border: none;
+  min-height: 60px;
+  resize: none;
+}
+.composer button {
+  width: 40px;
+  flex-shrink: 0;
+}
+.composer:focus-within {
+  border-color: var(--accent);
+}
+@container (max-width:910px) {
+  .layout {
+    grid-template-columns: minmax(200px, 1fr) minmax(0, 2fr);
+  }
+  .layout > details {
+    grid-column: 2;
+  }
+  .layout > aside {
+    grid-row: span 2;
+    max-height: none;
+  }
+}
+@container (max-width:650px) {
+  .layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .layout > * {
+    width: 100%;
+  }
+  .layout > aside {
+    order: 3;
+  }
+  .chat {
+    padding: 12px;
+  }
+  .log {
+    height: 44vh;
+    min-height: 295px;
+  }
+  .badge {
+    margin-left: 0;
+  }
+}

@@ -1,3 +1,6 @@
+from urllib.parse import urlencode
+from uuid import UUID
+
 import httpx2
 from authlib.integrations.base_client.errors import OAuthError
 from authlib.integrations.starlette_client import OAuth
@@ -94,31 +97,57 @@ def logout(request: Request, response: Response, db: DB):
     return {"ok": True}
 
 
-@router.get("/google")
-async def start(request: Request):
+def chat_target(value: str | None) -> str | None:
+    if not value:
+        return None
+    bot, marker, thread = value.partition("#")
     try:
-        return await google.authorize_redirect(
-            request, settings.api_url + "/auth/google/callback", prompt="select_account"
+        return str(UUID(bot)) + ("#" + str(UUID(thread)) if marker else "")
+    except ValueError:
+        return None
+
+
+def signin_error(error: str, chat: str | None):
+    params = {"error": error}
+    if chat:
+        params["chat"] = chat
+    return RedirectResponse(
+        settings.frontend_url + "/organization/sign-in?" + urlencode(params)
+    )
+
+
+@router.get("/google")
+async def start(request: Request, chat: str | None = None):
+    target = chat_target(chat)
+    callback_url = settings.api_url + "/auth/google/callback"
+    try:
+        # Keep the destination in the signed OAuth state for this tab only.
+        data = await google.create_authorization_url(callback_url, prompt="select_account")
+        await google.save_authorize_data(
+            request, redirect_uri=callback_url, chat_return=target, **data
         )
+        return RedirectResponse(data["url"], status_code=302)
     except (OAuthError, httpx2.HTTPError):
-        return RedirectResponse(
-            settings.frontend_url + "/organization/sign-in?error=google"
-        )
+        return signin_error("google", target)
 
 
 @router.get("/google/callback")
 async def callback(request: Request, db: DB):
-    failure = settings.frontend_url + "/organization/sign-in?error="
+    state = await google.framework.get_state_data(
+        request.session, request.query_params.get("state")
+    )
+    target = chat_target((state or {}).get("chat_return"))
     try:
         token = await google.authorize_access_token(request)
         claims = token["userinfo"]
         if claims.get("email_verified") is not True:
-            return RedirectResponse(failure + "unverified")
+            return signin_error("unverified", target)
         response = RedirectResponse(settings.frontend_url)
         profile = await run_in_threadpool(auth.google_login, db, claims, response)
-        response.headers["location"] = settings.frontend_url + profile["path"]
+        path = "/chat/" + target if target else profile["path"]
+        response.headers["location"] = settings.frontend_url + path
         return response
     except (HTTPException, IntegrityError):
-        return RedirectResponse(failure + "existing")
+        return signin_error("existing", target)
     except (OAuthError, httpx2.HTTPError, KeyError, ValueError):
-        return RedirectResponse(failure + "google")
+        return signin_error("google", target)

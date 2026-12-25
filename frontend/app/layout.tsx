@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { SessionProvider } from "./session";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
@@ -24,7 +25,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col"><SessionProvider>{children}</SessionProvider></body>
+      <body className="min-h-full flex flex-col"><Suspense fallback={<p className="m-auto">Loading…</p>}><SessionProvider>{children}</SessionProvider></Suspense></body>
     </html>
   );
 }

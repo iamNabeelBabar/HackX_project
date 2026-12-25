@@ -1,49 +1,12 @@
-import {
-  ChartColumn, Users, Building2, ShieldCheck, Bot, Library, ShieldAlert,
-  Flag, ChartNoAxesCombined, ScrollText, Settings, UserRound, MessagesSquare, ClipboardClock,
-} from "lucide-react";
+import { ChartColumn, Users, Building2, ShieldCheck, Wallet } from "lucide-react";
 
 export const navigation = [
   { label: "Overview", icon: ChartColumn, target: "overview" },
   { label: "User Management", icon: Users, target: "users" },
   { label: "Organizations", icon: Building2, target: "approvals" },
-  { label: "Admin Management", icon: ShieldCheck },
-  { label: "AI Assistants", icon: Bot, target: "assistants" },
-  { label: "Knowledge Management", icon: Library, target: "resources" },
-  { label: "Content Moderation", icon: ShieldAlert, target: "reports" },
-  { label: "Reports & Complaints", icon: Flag, target: "reports" },
-  { label: "Analytics", icon: ChartNoAxesCombined, target: "analytics" },
-  { label: "Audit Logs", icon: ScrollText, target: "activity" },
-  { label: "Platform Settings", icon: Settings },
-];
-
+  { label: "AI Usage", icon: Wallet, target: "usage" },
+  { label: "Chat policies", icon: ShieldCheck, target: "policies" },
+] as const;
 export const actions = [
-  ["Manage Users", 1], ["Review Organizations", 2],
-  ["Review Reports", 7], ["Manage AI Assistants", 4],
-] as const;
-
-export const metrics = [
-  ["Total Users", "12,480", Users, "#ed611f", "+12.4%"],
-  ["Individual Accounts", "12,232", UserRound, "#4277dc", "+11.8%"],
-  ["Organizations", "248", Building2, "#8954da", "+8.3%"],
-  ["AI Assistants", "1,856", Bot, "#099d88", "+16.2%"],
-  ["Total Conversations", "84,520", MessagesSquare, "#4277dc", "+24.6%"],
-  ["Knowledge Resources", "9,340", Library, "#8954da", "+9.5%"],
-  ["Pending Organization Approvals", "8", ClipboardClock, "#db8505", "Review"],
-  ["Pending Reports", "23", Flag, "#df4560", "Review"],
-] as const;
-
-
-
-export const reports = [
-  ["Incorrect support response", "High", "Open", "A support assistant quoted an outdated refund policy."],
-  ["Duplicate messages", "Medium", "In review", "A conversation displayed the same reply three times."],
-  ["Broken resource link", "Low", "Open", "The onboarding assistant linked to an archived guide."],
-];
-
-export const activity = [
-  [UserRound, "Maya Chen created an individual account", "3 min ago"],
-  [Building2, "Northstar Labs requested verification", "12 min ago"],
-  [Bot, "Atlas Health created a booking assistant", "28 min ago"],
-  [ShieldCheck, "Admin Alex Morgan reviewed a report", "45 min ago"],
+  ["Manage Users", 1], ["Review Organizations", 2], ["View AI Usage", 3], ["Manage policies", 4],
 ] as const;

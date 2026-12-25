@@ -1,0 +1,85 @@
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(198px, 100%), 1fr));
+  gap: 14px;
+}
+.metrics > div,
+.item,
+.bar {
+  background: white;
+  border: 1px solid #e2e5e9;
+  border-radius: 15px;
+  padding: 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: #152642;
+}
+.metrics dt,
+.caption {
+  font-size: 13px;
+  color: #52647c;
+}
+.metrics dd {
+  font-size: clamp(22px, 2.4vw, 32px);
+  font-weight: 680;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.metrics > div:nth-child(2) dd,
+.metrics > div:nth-child(5) dd {
+  color: #ba410c;
+}
+.caption {
+  margin: 14px 0;
+}
+.actions,
+.bar,
+.bar a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.bar {
+  padding: 12px 15px;
+}
+.bar b {
+  font-size: 12px;
+  margin-right: auto;
+}
+.bar a {
+  color: #aa380a;
+  font-weight: 600;
+  padding: 7px;
+}
+.item {
+  display: grid;
+  gap: 13px;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 14px;
+  align-content: start;
+}
+.item > button {
+  justify-self: start;
+}
+.item label {
+  font-weight: 550;
+}
+.item textarea {
+  margin-top: 6px;
+}
+@media (max-width: 540px) {
+  .item {
+    padding: 14px;
+  }
+  .bar b {
+    flex-basis: 100%;
+  }
+  .metrics {
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+  .metrics > div {
+    padding: 12px;
+  }
+}

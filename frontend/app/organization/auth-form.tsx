@@ -41,7 +41,8 @@ function Form({signUp}:{signUp:boolean}) {
       const path=signUp?"signup":reset?"reset":"signin";
       const result=await api<{path:string}>("auth/"+path,{email,password,code:values.get("code"),name:values.get("name"),accepted});
       sessionChanged();
-      window.location.replace(result.path);
+      const chat=new URLSearchParams(window.location.search).get("chat");
+      window.location.replace(chat && /^[a-f0-9-]{36}(#[a-f0-9-]{36})?$/.test(chat) ? "/chat/"+chat : result.path);
     } catch(e){setError(message(e));} finally{setBusy(false);}
   }
   const terms = useRef<HTMLDialogElement>(null);

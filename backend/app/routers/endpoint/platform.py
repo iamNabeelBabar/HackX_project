@@ -1,0 +1,157 @@
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request
+
+from app.core.config import limiter
+from app.models import User
+from app.models.knowledge import Chatbot
+from app.routers.dependencies import DB, Current, optional_user
+from app.routers.endpoint.chat import Limit, Offset, rate
+from app.schemas.chat import (
+    ChatMessageRequest,
+    ChatMessageResponse,
+    ConversationSummary,
+)
+from app.schemas.platform import (
+    Dashboard,
+    Gap,
+    Preferences,
+    Publication,
+    Rejection,
+    Review,
+    SharedBot,
+)
+from app.services import conversations, governance, knowledge, publishing, resolution
+from app.services.dashboard import dashboard
+from app.services.knowledge_scope import NamespaceResolver
+
+router = APIRouter(prefix="/api/v1", tags=["Published chat"])
+public = APIRouter(prefix="/shared/{public_id}")
+manage = APIRouter(prefix="/chatbots/{chatbot_id}")
+
+
+def audience(
+    public_id: UUID,
+    db: DB,
+    user: Annotated[User | None, Depends(optional_user)],
+    x_chat_visitor: Annotated[str | None, Header(pattern="^[a-f0-9]{64}$")] = None,
+):
+    return publishing.visitor(db, public_id, user, x_chat_visitor)
+
+
+def owner(request: Request, chatbot_id: UUID, db: DB, user: Current):
+    return governance.access(db, user, chatbot_id, lock=request.method != "GET")
+
+
+Visitor = Annotated[publishing.Audience, Depends(audience)]
+Scope = Annotated[NamespaceResolver, Depends(owner)]
+
+
+@public.get("")
+def details(visitor: Visitor) -> SharedBot:
+    return publishing.identity(visitor)
+
+
+@public.get("/conversations", response_model=list[ConversationSummary])
+def history(db: DB, visitor: Visitor, offset: Offset = 0, limit: Limit = 30):
+    return conversations.history(
+        db, visitor.user, visitor.bot.id, offset, limit, visitor
+    )
+
+
+@public.post("/conversations", status_code=201, response_model=ConversationSummary)
+@limiter.limit(rate)
+def start(request: Request, db: DB, visitor: Visitor, data: Preferences):
+    return conversations.create(db, visitor.user, visitor.bot.id, visitor, data.notify)
+
+
+@public.patch("/conversations/{key}", response_model=ConversationSummary)
+def preferences(key: UUID, db: DB, visitor: Visitor, data: Preferences):
+    row, _ = conversations.owned(db, visitor.user, key, True, visitor)
+    if data.notify and not publishing.identity(visitor).notifications_available:
+        raise HTTPException(422, "Email notifications unavailable.")
+    row.notify = data.notify
+    db.commit()
+    return row
+
+
+@public.get("/conversations/{key}/messages", response_model=list[ChatMessageResponse])
+def messages(
+    key: UUID, db: DB, visitor: Visitor, offset: Offset = 0, limit: Limit = 50
+):
+    return conversations.messages(db, visitor.user, key, offset, limit, visitor)
+
+
+@public.post("/conversations/{key}/messages", response_model=ChatMessageResponse)
+@limiter.limit(rate)
+def submit(
+    request: Request, key: UUID, db: DB, visitor: Visitor, data: ChatMessageRequest
+):
+    return conversations.submit(db, visitor.user, key, data, audience=visitor)
+
+
+@manage.get("/publication")
+def publication(db: DB, scope: Scope) -> Publication:
+    bot = db.get(Chatbot, scope.chatbot_id)
+    cfg = governance.configuration(bot)
+    return Publication(
+        public_id=bot.public_id, status=cfg.status, visibility=cfg.visibility
+    )
+
+
+@manage.get("/unanswered")
+def questions(
+    db: DB, scope: Scope, closed: bool = False, offset: Offset = 0
+) -> list[Gap]:
+    return resolution.gaps(db, scope, closed, offset)
+
+
+@manage.post("/unanswered/{key}")
+@limiter.limit(rate)
+def review(
+    request: Request,
+    key: UUID,
+    data: Review,
+    db: DB,
+    scope: Scope,
+    tasks: BackgroundTasks,
+) -> Gap:
+    return resolution.review(db, scope, key, data, tasks)
+
+
+@manage.post("/unanswered/{key}/retry", status_code=204)
+def retry(key: UUID, db: DB, scope: Scope):
+    from app.models.chat import UnansweredQuestion
+
+    gap = db.scalar(
+        resolution.production(scope.chatbot_id).where(
+            UnansweredQuestion.id == key, UnansweredQuestion.status == "INDEXING"
+        )
+    )
+    if not gap or not gap.source_id:
+        raise HTTPException(404, "Pending answer not found.")
+    knowledge.reprocess(db, scope, gap.source_id, True)
+
+
+@manage.get("/rejected")
+def rejected(db: DB, scope: Scope, offset: Offset = 0) -> list[Rejection]:
+    return resolution.rejected(db, scope, offset)
+
+
+@manage.post("/access/{key}/restore", status_code=204)
+def restore(key: UUID, db: DB, scope: Scope):
+    resolution.restore(db, scope, key)
+
+
+@router.get("/dashboard")
+def summary(
+    db: DB,
+    user: Current,
+    workspace: Literal["individual", "organization", "platform"] = "individual",
+) -> Dashboard:
+    return dashboard(db, user, workspace)
+
+
+router.include_router(public)
+router.include_router(manage)

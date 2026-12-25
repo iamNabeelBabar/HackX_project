@@ -73,7 +73,7 @@ export default function Home() {
             </span>
           </button>
         </fieldset>
-        {destination==="/individual" && <p className="mt-3 text-center text-sm text-zinc-600">The individual workspace is coming soon. {profile?.kind==="organization"?"Your organization will stay connected.":"You can return here and choose Organization."}</p>}
+        {destination==="/individual" && <p className="mt-3 text-center text-sm text-zinc-600">Manage a private knowledge base for each of your chatbots. {profile?.kind==="organization"?"Your organization will stay connected.":"You can return here and choose Organization."}</p>}
         {error && <p role="alert">{error}</p>}
       </div>
     </main>
