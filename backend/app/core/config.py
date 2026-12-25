@@ -38,9 +38,12 @@ class Settings(BaseSettings):
     knowledge_storage: Path = Path(__file__).resolve().parents[2] / ".knowledge"
     faq_generation_max_size_mb: int = Field(2, gt=0, le=2)
     openai_faq_model: str = Field("gpt-4o-mini",min_length=1,max_length=100)
+    chat_model: str = Field("", max_length=100)
+    chat_complex_model: str = Field("", max_length=100)
     ai_model_prices: dict[str,ModelPrices] = {}
     chat_max_input_tokens: int = Field(16000,ge=2000,le=32000)
     chat_max_requests: int = Field(8,ge=1,le=10)
+    chat_refine_window_seconds: int = Field(8,ge=0,le=60)
     chat_concurrency: int = Field(4,ge=1,le=32)
     chat_rate_per_minute: int = Field(20,ge=1,le=120)
     faq_max_document_tokens: int = Field(48000,ge=100,le=150000)

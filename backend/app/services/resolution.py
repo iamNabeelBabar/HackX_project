@@ -11,7 +11,7 @@ from app.models.knowledge import Chatbot, Source
 from app.prompts.chat import REVIEW
 from app.schemas.knowledge import FAQInput
 from app.schemas.platform import Gap, Rejection, ReviewedAnswer
-from app.services import governance, knowledge, mail
+from app.services import chat_wait, governance, knowledge, mail
 from app.services.chat_graph import numbers
 from app.services.chat_policy import Calls, ProviderFailure, flags, phrase_match, rules
 from app.services.faq_validation import restricted
@@ -51,7 +51,10 @@ def gaps(db, scope, closed, offset):
         .outerjoin(Source, UnansweredQuestion.source_id == Source.id)
         .add_columns(Source.processing_status)
     )
-    stmt = stmt.where(UnansweredQuestion.status.in_(("RESOLVED", "PRIVATE")) == closed)
+    stmt = stmt.where(
+        UnansweredQuestion.status.in_(("RESOLVED", "PRIVATE", "DECLINED", "CLARIFIED"))
+        == closed
+    )
     return [
         describe(row, status)
         for row, status in db.execute(
@@ -71,8 +74,28 @@ def notify(address, public_id, conversation_id):
     )
 
 
-def deliver(db, row, private):
+def deliver(db, row, private, action=None):
     convo = db.get(Conversation, row.conversation_id)
+    message = db.get(Message, row.message_id)
+    kind = "PRIVATE_REPLY" if private else "APPROVED_REPLY"
+    message.status = "ANSWERED"
+    row.status = "PRIVATE" if private else "RESOLVED"
+    if action == "REJECT":
+        kind = "REVIEW_DECLINED"
+        message.status = row.status = "DECLINED"
+    elif action == "CLARIFY":
+        kind = "REVIEW_CLARIFY"
+        row.status = "CLARIFIED"
+        message.status = "WAITING_USER"
+        message.decision = message.decision | {
+            "wait": chat_wait.pause(
+                message.id,
+                "USER",
+                request=row.standalone_query,
+                prompt=row.answer,
+                rounds=1,
+            )
+        }
     db.add(
         Message(
             conversation_id=convo.id,
@@ -80,11 +103,9 @@ def deliver(db, row, private):
             role="assistant",
             content=row.answer,
             status="COMPLETE",
-            response_type="PRIVATE_REPLY" if private else "APPROVED_REPLY",
+            response_type=kind,
         )
     )
-    db.get(Message, row.message_id).status = "ANSWERED"
-    row.status = "PRIVATE" if private else "RESOLVED"
     row.resolved_at = convo.updated_at = now()
     if convo.notify and convo.participant_id:
         user = db.get(User, convo.participant_id)
@@ -122,10 +143,25 @@ def validate(db, scope, row, data):
             restricted(text)
             or bool(flags(text))
             or phrase_match(text, cfg.restricted_topics)
-            or any(phrase_match(text, p.definition["phrases"]) for p in policies)
+            or any(
+                phrase_match(text, p.definition["phrases"])
+                for p in policies
+                if p.definition["enforcement_action"] != "REQUIRE_HUMAN_REVIEW"
+            )
         )
 
-    if unsafe(data.question + " " + data.answer):
+    if data.action == "CLARIFY":
+        if not cfg.memory_turns:
+            raise HTTPException(
+                409, "Enable conversation memory to ask a follow-up question."
+            )
+        if len(data.answer) > 300 or not data.answer.endswith(("?", "؟", "？")):
+            raise HTTPException(422, "Ask one question of up to 300 characters.")
+    if (
+        unsafe(data.question + " " + data.answer)
+        or unsafe(row.standalone_query)
+        or unsafe(row.question)
+    ):
         raise HTTPException(
             422, "Remove sensitive or restricted material before continuing."
         )
@@ -141,9 +177,15 @@ def validate(db, scope, row, data):
             REVIEW,
             {
                 "question": data.question,
+                "original": row.question,
+                "resolved": row.standalone_query,
+                "action": data.action,
                 "answer": data.answer,
                 "improve": improve,
-                "rules": rules(policies),
+                "rules": [
+                    rule | {"action": p.definition["enforcement_action"]}
+                    for rule, p in zip(rules(policies), policies, strict=True)
+                ],
                 "allowed_topics": cfg.allowed_topics,
                 "restricted_topics": cfg.restricted_topics,
             },
@@ -167,6 +209,12 @@ def validate(db, scope, row, data):
         raise HTTPException(
             422, "Revise this answer for accuracy, relevance or policy compliance."
         )
+    if {p.id: p.version for p in policies} != {
+        p.id: p.version for p in governance.policies(db, scope)
+    }:
+        raise HTTPException(
+            409, "Policies changed during review. Check the answer again."
+        )
     return check.answer if improve else data.answer
 
 
@@ -182,18 +230,47 @@ def review(db, scope, key, data, tasks):
         raise HTTPException(
             409, "This question was already handled. Refresh the queue."
         )
-    answer = validate(db, scope, row, data) if data.action != "SAVE" else data.answer
+    if data.action == "CLARIFY":
+        db.scalar(
+            select(Conversation)
+            .where(Conversation.id == row.conversation_id)
+            .with_for_update()
+        )
+        if db.scalar(
+            select(Message.id)
+            .where(
+                Message.conversation_id == row.conversation_id,
+                Message.status == "WAITING_USER",
+            )
+            .limit(1)
+        ):
+            raise HTTPException(
+                409, "A clarification is already pending in this conversation."
+            )
+    if data.action == "REJECT":
+        answer = "After review, we can’t provide an answer to this question."
+    else:
+        answer = (
+            validate(db, scope, row, data) if data.action != "SAVE" else data.answer
+        )
     if data.action == "IMPROVE":
         db.commit()
         return describe(row).model_copy(
             update={"question": data.question, "answer": answer}
         )
+    message = db.get(Message, row.message_id)
+    if data.action != "SAVE" and "wait" in message.decision:
+        resumed = chat_wait.resume(message, "REVIEW", data.action)
+        if resumed["details"]["reason"] != row.reason:
+            raise HTTPException(409, "This question has changed. Refresh the queue.")
+        chat_wait.consume(message)
     row.answer = answer
-    row.edited_question = data.question
+    if data.action != "REJECT":
+        row.edited_question = data.question
     row.handled_by = scope.actor
     recipient = None
-    if data.action == "PRIVATE":
-        recipient = deliver(db, row, True)
+    if data.action in ("PRIVATE", "CLARIFY", "REJECT"):
+        recipient = deliver(db, row, True, data.action)
     elif data.action == "PUBLISH":
         source = knowledge.save(
             db,

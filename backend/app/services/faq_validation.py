@@ -34,11 +34,14 @@ def encode(value):
 
 
 @lru_cache(maxsize=8)
-def structured(schema, limit):
+def structured(schema, limit, model_name=None):
     if not cfg.openai_api_key.strip():
         raise ConfigurationError("Configure OPENAI_API_KEY for FAQ generation.")
+    name = model_name or cfg.openai_faq_model
+    effort = {"gpt-6-luna": "none", "gpt-6.2-sol": "low"}.get(name)
     return ChatOpenAI(
-        model=cfg.openai_faq_model,
+        model=name,
+        reasoning_effort=effort,
         api_key=cfg.openai_api_key,
         max_tokens=limit,
         timeout=cfg.faq_timeout_seconds,
@@ -52,7 +55,7 @@ class InvalidStructuredOutput(ConfigurationError):
     """The provider responded but its result could not be validated."""
 
 
-def invoke(db, scope, job, operation, schema, prompt, payload, limit):
+def invoke(db, scope, job, operation, schema, prompt, payload, limit, *, model_name=None):
     body = encode(payload)
     estimated = (
         tokens(prompt) + tokens(body) + tokens(encode(schema.model_json_schema())) + 64
@@ -63,9 +66,9 @@ def invoke(db, scope, job, operation, schema, prompt, payload, limit):
         )
     if job:
         budget(db, job.id, cfg.openai_faq_model, estimated, limit)
-    model = structured(schema, limit)
+    model = structured(schema, limit, model_name) if model_name else structured(schema, limit)
     request = RequestUsage.scoped(
-        scope, operation, cfg.openai_faq_model, job.source_id if job else None, job.id if job else None
+        scope, operation, model_name or cfg.openai_faq_model, job.source_id if job else None, job.id if job else None
     )
     try:
         result = model.invoke([("system", prompt), ("human", body)])

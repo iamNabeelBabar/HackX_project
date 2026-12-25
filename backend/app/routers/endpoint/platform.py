@@ -20,6 +20,7 @@ from app.schemas.platform import (
     AccessResult,
     AccessState,
     Dashboard,
+    DeclineReview,
     Gap,
     OrganizationDashboard,
     PermissionBot,
@@ -170,7 +171,7 @@ def questions(
 def review(
     request: Request,
     key: UUID,
-    data: Review,
+    data: Review | DeclineReview,
     db: DB,
     scope: Scope,
     tasks: BackgroundTasks,

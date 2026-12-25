@@ -22,6 +22,7 @@ from app.services.chat_policy import (
     classify,
     enforce,
     flags,
+    folded,
     phrase_match,
     rules,
 )
@@ -37,6 +38,12 @@ class State(TypedDict, total=False):
     policies: list
     question: str
     context: list[str]
+    pending: dict | None
+    rounds: int
+    query: str
+    rewritten: bool
+    retrieval_attempts: int
+    retry_reason: str | None
     classification: QueryClassification
     decision: PolicyDecision
     items: list[RetrievalResult]
@@ -86,18 +93,71 @@ def fallback(state, reason):
     }
 
 
+QUESTIONS = {
+    "PROGRAM": "Which program or course are you asking about?",
+    "LOCATION": "Which location or campus do you mean?",
+    "DATE": "Which date are you asking about?",
+    "PERIOD": "Which term or time period do you mean?",
+    "SERVICE": "Which service do you need help with?",
+    "PLAN": "Which plan are you asking about?",
+    "PRODUCT": "Which product are you using?",
+    "ELIGIBILITY": "Which eligibility requirement do you want to check?",
+    "SUBJECT": "Which topic are you referring to?",
+    "DETAIL": "What specific detail would you like me to check?",
+}
+
+
+def human_review(s):
+    text = "This question requires human review."
+    if s.get("production"):
+        text += " A reviewer can reply in this conversation."
+    return {
+        "response": text,
+        "kind": "REQUIRE_HUMAN_REVIEW",
+        "fallback": FallbackResult(reason="REQUIRE_HUMAN_REVIEW", message=text),
+    }
+
+
+def clarify(s, slot):
+    prompt = QUESTIONS[slot or "DETAIL"]
+    if not s["cfg"].memory_turns:
+        prompt += " Please include your full question in the same message."
+    if s.get("rounds", 0) >= 2:
+        return human_review(s)
+    if s.get("pending") and s["pending"]["prompt"] == prompt:
+        prompt = "Could you restate the full question and include the missing detail?"
+    return {"kind": "CLARIFY", "response": prompt}
+
+
 def classify_node(s):
     try:
         result = classify(
-            s["calls"], s["policies"], s["cfg"], s["question"], s["context"]
+            s["calls"],
+            s["policies"],
+            s["cfg"],
+            s["question"],
+            s["context"],
+            s.get("pending"),
         )
-        decision = enforce(s["policies"], s["cfg"], s["question"], result)
-        out = {"classification": result, "decision": decision}
-        if decision.action != "ALLOW":
+        pending = s.get("pending")
+        continuing = pending and result.continuation is not False
+        original = s["question"]
+        if continuing:
+            original += "\n" + pending["request"]
+        decision = enforce(s["policies"], s["cfg"], original, result)
+        out = {
+            "classification": result,
+            "decision": decision,
+            "rounds": pending["rounds"] if continuing else 0,
+            "pending": pending if continuing else None,
+        }
+        if decision.action == "CLARIFY":
+            out.update(clarify(s | out, result.clarification_slot))
+        elif decision.action == "REQUIRE_HUMAN_REVIEW":
+            out.update(human_review(s))
+        elif decision.action != "ALLOW":
             text = {
-                "CLARIFY": "Could you clarify what you’d like to know?",
                 "REDIRECT": "Please ask a question within this assistant’s area of support.",
-                "REQUIRE_HUMAN_REVIEW": "This question requires human review.",
             }.get(decision.action, direct(s | out, "rejection"))
             out.update(response=text, kind=decision.action)
         elif result.intent == "GREETING":
@@ -107,18 +167,70 @@ def classify_node(s):
         return fallback(s, "PROVIDER_UNAVAILABLE")
 
 
+def rewrite_node(s):
+    result = s["classification"]
+    question = s["question"]
+    query = question if result.rewrite_needed is False else result.standalone_query
+    if not numbers(question) <= numbers(query) or (
+        s.get("pending") and not numbers(s["pending"]["request"]) <= numbers(query)
+    ):
+        return clarify(s, "DETAIL")
+    return {
+        "query": query,
+        "rewritten": query != question,
+        "classification": result.model_copy(update={"standalone_query": query}),
+    }
+
+
+def retry_or_fallback(s, reason):
+    if (
+        s["retrieval_attempts"] == 1
+        and reason in ("INSUFFICIENT_EVIDENCE", "NO_KNOWLEDGE")
+        and s["classification"].alternative_query
+        and s["calls"].can_refine(s.get("production"))
+    ):
+        return {"retry_reason": reason}
+    return fallback(s, s.get("retry_reason") or reason)
+
+
+def refine_node(s):
+    result = s["classification"]
+    alt = result.alternative_query
+    if (
+        folded(alt) == folded(s["query"])
+        or numbers(alt) != numbers(s["query"])
+        or enforce(
+            s["policies"],
+            s["cfg"],
+            s["question"],
+            result.model_copy(update={"standalone_query": alt}),
+        ).action
+        != "ALLOW"
+    ):
+        return fallback(s, s["retry_reason"])
+    return {"query": alt}
+
+
 def retrieval_node(s):
+    attempt = s.get("retrieval_attempts", 0) + 1
+    out = {"retrieval_attempts": attempt}
     try:
         items, error = retrieve(
             s["calls"],
             s["cfg"],
-            s["classification"].standalone_query,
+            s["query"],
             s["decision"].applicable,
             s["context"],
         )
-        return fallback(s, error) if error else {"items": items}
+        if error:
+            return out | retry_or_fallback(s | out, error)
+        if attempt > 1 and {i.chunk_id for i in items} <= {
+            i.chunk_id for i in s.get("items", [])
+        }:
+            return out | fallback(s, s["retry_reason"])
+        return out | {"items": items, "retry_reason": None}
     except ProviderFailure:
-        return fallback(s, "PROVIDER_UNAVAILABLE")
+        return out | fallback(s, "PROVIDER_UNAVAILABLE")
 
 
 def style(s):
@@ -144,6 +256,7 @@ def evidence_node(s):
                 chat.EVALUATE_AND_DRAFT,
                 payload(s, all_items=True) | {"style": style(s)},
                 2600,
+                complex_query=s["classification"].complex_query,
             )
             evidence = checked(result.evidence, s["items"])
             proposed = result.draft
@@ -158,8 +271,10 @@ def evidence_node(s):
     out = {"evidence": evidence, "proposed": proposed}
     if evidence.status == "CONFLICTING":
         out.update(fallback(s, "CONFLICTING_KNOWLEDGE"))
+    elif evidence.status == "INSUFFICIENT" and evidence.clarification_slot:
+        out.update(clarify(s, evidence.clarification_slot))
     elif evidence.status not in ("PARTIAL", "SUFFICIENT"):
-        out.update(fallback(s, "INSUFFICIENT_EVIDENCE"))
+        out.update(retry_or_fallback(s, "INSUFFICIENT_EVIDENCE"))
     return out
 
 
@@ -184,7 +299,7 @@ def payload(s, all_items=False):
 def generate_node(s):
     if not s.get("attempts") and s.get("proposed"):
         if s["proposed"].requires_human_review:
-            return fallback(s, "INSUFFICIENT_EVIDENCE")
+            return human_review(s)
         return {"draft": s["proposed"], "attempts": 1}
     try:
         draft = s["calls"].ask(
@@ -197,13 +312,14 @@ def generate_node(s):
                 "correction": s.get("validation_issue") or "",
             },
             1800,
+            complex_query=s["classification"].complex_query or bool(s.get("attempts")),
         )
     except ProviderFailure:
         return fallback(s, "PROVIDER_UNAVAILABLE")
     if draft == s.get("draft"):
         return fallback(s, "VALIDATION_FAILED")
     if draft.requires_human_review:
-        return fallback(s, "INSUFFICIENT_EVIDENCE")
+        return human_review(s)
     return {"draft": draft, "attempts": s.get("attempts", 0) + 1}
 
 
@@ -302,33 +418,43 @@ def validate_node(s):
         else:
             issue = "Ensure every condition and statement is supported by its cited passage."
     out = {"validated": False, "validation_issue": issue}
-    if s["attempts"] >= 2:
+    if s["attempts"] >= 2 or s["calls"].remaining < 2:
         out.update(fallback(s, "VALIDATION_FAILED"))
     return out
+
+
+def after_search(s):
+    if s.get("response"):
+        return "done"
+    return "refine" if s.get("retry_reason") else "continue"
 
 
 def build():
     graph = StateGraph(State)
     stages = [
-        ("classify", classify_node),
-        ("retrieve", retrieval_node),
-        ("evaluate", evidence_node),
-        ("generate", generate_node),
-        ("validate", validate_node),
+        ("classify", classify_node, "rewrite"),
+        ("rewrite", rewrite_node, "retrieve"),
+        ("refine", refine_node, "retrieve"),
+        ("retrieve", retrieval_node, "evaluate"),
+        ("evaluate", evidence_node, "generate"),
+        ("generate", generate_node, "validate"),
+        ("validate", validate_node, "generate"),
     ]
-    for name, node in stages:
+    for name, node, target in stages:
         graph.add_node(name, node)
-    graph.add_edge(START, "classify")
-    for (name, _), target in zip(
-        stages,
-        ["retrieve", "evaluate", "generate", "validate", "generate"],
-        strict=True,
-    ):
+        if name in ("retrieve", "evaluate"):
+            graph.add_conditional_edges(
+                name,
+                after_search,
+                {"done": END, "refine": "refine", "continue": target},
+            )
+            continue
         graph.add_conditional_edges(
             name,
             lambda s: "done" if s.get("response") else "continue",
             {"done": END, "continue": target},
         )
+    graph.add_edge(START, "classify")
     return graph.compile()
 
 

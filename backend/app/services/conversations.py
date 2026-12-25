@@ -12,7 +12,7 @@ from app.models import now
 from app.models.chat import Conversation, Message, UnansweredQuestion
 from app.models.knowledge import Chatbot, Chunk, Usage
 from app.schemas.chat import ChatSourceCitation, Insights, RetrievedSource
-from app.services import governance, publishing
+from app.services import chat_wait, governance, publishing
 from app.services.chat_graph import workflow
 from app.services.chat_policy import Calls
 from app.services.chat_retrieval import authorized
@@ -22,6 +22,7 @@ from app.services.usage_report import metrics
 
 slots = BoundedSemaphore(settings.chat_concurrency)
 GAPS = {
+    "REQUIRE_HUMAN_REVIEW",
     "NO_KNOWLEDGE",
     "INSUFFICIENT_EVIDENCE",
     "OUTDATED_KNOWLEDGE",
@@ -221,16 +222,28 @@ def submit(db, user, key, data, bot=None, audience=None):
 
 def run_turn(db, user, row, scope, cfg, policies, data, audience=None):
     started = monotonic()
+    waiting = db.scalar(
+        select(Message)
+        .where(
+            Message.conversation_id == row.id,
+            Message.status == "WAITING_USER",
+            Message.role == "user",
+        )
+        .order_by(Message.created_at.desc())
+        .limit(1)
+    )
+    resumed = chat_wait.resume(waiting, "USER", data.content) if waiting else None
     state = workflow.invoke(
         {
             "calls": Calls(db, scope),
             "production": audience is not None,
             "cfg": cfg,
             "policies": policies,
-            "question": data.content,
+            "question": resumed["reply"] if resumed else data.content,
             "context": context(db, row.id, cfg.memory_turns),
+            "pending": resumed["details"] if resumed and cfg.memory_turns else None,
         },
-        {"recursion_limit": 10},
+        {"recursion_limit": 16},
     )
     # Reauthorize before release. A concurrent edit invalidates the in-flight answer.
     if audience:
@@ -260,11 +273,17 @@ def run_turn(db, user, row, scope, cfg, policies, data, audience=None):
     fallback = state.get("fallback")
     reason = fallback.reason if fallback else None
     classification = state.get("classification")
+    if waiting and state["kind"] != "STALE" and reason != "PROVIDER_UNAVAILABLE":
+        chat_wait.consume(waiting)
+        waiting.status = "CONTEXT" if state.get("pending") else "RECEIVED"
     totals = metrics(
         db, select(Usage).where(Usage.message_id == scope.message_id), resources=False
     )
     report = Insights(
         intent=classification.intent if classification else None,
+        categories=classification.categories if classification else [],
+        rewritten=state.get("rewritten", False),
+        retrieval_attempts=state.get("retrieval_attempts", 0),
         policy_decision=decision["action"],
         sources=[
             RetrievedSource(
@@ -305,15 +324,33 @@ def run_turn(db, user, row, scope, cfg, policies, data, audience=None):
         role="user",
         content=data.content,
         response_type="QUESTION",
-        status="REJECTED"
+        status="WAITING_USER"
+        if state["kind"] == "CLARIFY" and cfg.memory_turns
+        else "REVIEW"
+        if reason == "REQUIRE_HUMAN_REVIEW"
+        else "REJECTED"
         if "qualifying" in decision
         else "ANSWERED"
         if state["kind"] == "ANSWER"
         else "CONTEXT"
-        if reason in GAPS or state["kind"] == "CLARIFY"
+        if reason in GAPS
         else "RECEIVED",
         created_at=now(),
     )
+    if question.status == "WAITING_USER":
+        question.decision = decision | {
+            "wait": chat_wait.pause(
+                question.id,
+                "USER",
+                prompt=state["response"],
+                request=classification.standalone_query,
+                rounds=state["rounds"] + 1,
+            )
+        }
+    elif reason in GAPS and audience:
+        question.decision = decision | {
+            "wait": chat_wait.pause(question.id, "REVIEW", reason=reason)
+        }
     db.add(question)
     db.flush()
     answer = Message(
@@ -344,7 +381,9 @@ def run_turn(db, user, row, scope, cfg, policies, data, audience=None):
                 standalone_query=classification.standalone_query,
                 reason=reason,
                 knowledge=[p.model_dump(mode="json") for p in report.sources],
-                status="REVIEW" if reason == "CONFLICTING_KNOWLEDGE" else "OPEN",
+                status="REVIEW"
+                if reason in ("CONFLICTING_KNOWLEDGE", "REQUIRE_HUMAN_REVIEW")
+                else "OPEN",
             )
         )
     if audience and row.title == "New conversation":

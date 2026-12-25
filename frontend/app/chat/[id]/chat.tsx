@@ -411,7 +411,12 @@ function Room({ bot, base, id }: { bot: Identity; base: string; id: string }) {
           ) : (
             <article key={t.id}>
               <strong>
-                {["PRIVATE_REPLY", "APPROVED_REPLY"].includes(t.response_type)
+                {[
+                  "PRIVATE_REPLY",
+                  "APPROVED_REPLY",
+                  "REVIEW_CLARIFY",
+                  "REVIEW_DECLINED",
+                ].includes(t.response_type)
                   ? "Team reply"
                   : bot.name}
               </strong>

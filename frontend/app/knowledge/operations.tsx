@@ -110,6 +110,18 @@ function Editor({
   const [feedback, tell] = useState("");
   async function act(action: string) {
     if (
+      action === "REJECT" &&
+      !confirm(
+        "Close this question and send a standard decline message? Your draft will not be sent.",
+      )
+    )
+      return;
+    if (
+      action === "CLARIFY" &&
+      !confirm("Send this follow-up question in the original conversation?")
+    )
+      return;
+    if (
       action === "PUBLISH" &&
       !confirm(
         "Approve this question and answer for everyone who can use the chatbot?",
@@ -132,7 +144,7 @@ function Editor({
       }
       const result = await api<Gap>(
         path + "/" + row.id,
-        { action, question, answer },
+        action === "REJECT" ? { action } : { action, question, answer },
         "POST",
         90000,
       );
@@ -145,7 +157,11 @@ function Editor({
             ? "Draft saved"
             : action === "PRIVATE"
               ? "Private reply sent"
-              : "Indexing approved answer…",
+              : action === "CLARIFY"
+                ? "Follow-up question sent"
+                : action === "REJECT"
+                  ? "Question declined"
+                  : "Indexing approved answer…",
         );
         refresh();
       }
@@ -177,14 +193,14 @@ function Editor({
             />
           </label>
           <label>
-            Answer
+            Answer or follow-up question
             <textarea
               rows={4}
               disabled={!!busy}
               value={answer}
               maxLength={16000}
               onChange={(e) => setAnswer(e.target.value)}
-              placeholder="Write a verified answer…"
+              placeholder="Write a verified answer or ask one question…"
             />
           </label>
           <div className={s.actions}>
@@ -198,6 +214,12 @@ function Editor({
             <button disabled={disabled} onClick={() => act("PRIVATE")}>
               Reply Privately
             </button>
+            <button disabled={disabled} onClick={() => act("CLARIFY")}>
+              Ask for clarification
+            </button>
+            <button disabled={!!busy} onClick={() => act("REJECT")}>
+              Decline
+            </button>
             <button
               className={kit.primary}
               disabled={disabled}
@@ -208,7 +230,8 @@ function Editor({
             </button>
           </div>
           <small>
-            Private replies stay in the original conversation. Shared answers
+            Follow-up questions can be up to 300 characters and must end with a
+            question mark. Private replies stay in the original conversation. Shared answers
             become available after indexing.
           </small>
         </>

@@ -16,6 +16,14 @@ Run `uv run main.py` from backend/. The local server uses the port in `API_URL` 
 
 `POST /api/v1/admin/policies` creates a platform restriction. Omit both scope IDs for global coverage. The structured classifier receives active rules with each question. A matching platform `BLOCK` ends the turn before retrieval or generation. Use `PATCH /api/v1/policies/{id}` to update or disable an instruction.
 
+## Query agent
+
+Set `CHAT_MODEL` for routine chat and `CHAT_COMPLEX_MODEL` for multi-step answers and draft corrections. Empty values inherit the FAQ model and routine chat model respectively. Luna uses no reasoning effort and Sol uses low effort. Restart the API after changing settings. Configure both model IDs in `AI_MODEL_PRICES` for cost reporting.
+
+See the [workflow diagram and operator guide](../docs/queryagentwored.docx). The chat graph classifies, chooses a standalone query, retrieves authorized passages, evaluates evidence and validates a maximum of two drafts. An optional alternative search runs at most once, subject to policy, request budget and `CHAT_REFINE_WINDOW_SECONDS` (default 8, zero disables). This window controls starting a retry, not total response time.
+
+With memory enabled, a clarification resumes on the next message in the same conversation. Published reviews appear in Unanswered Questions. Reviewers can save, improve, ask for clarification, reply privately, publish or decline. User and reviewer waits store a JSON LangGraph checkpoint in the existing user message decision. Keep the receive node and saved state compatible across upgrades. No new tables are required.
+
 ## Account lifecycle
 
 - The application uses opaque, database-backed sessions instead of JWT bearer tokens. /auth/me reports remaining session seconds. Auth endpoints use Argon2 password hashes, ten-minute email codes and seven-day HTTP-only session cookies. Password resets revoke older sessions. OAuth uses authorization code flow with PKCE. Accounts with matching emails from another sign-in method are not automatically linked.

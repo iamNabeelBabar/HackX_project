@@ -24,6 +24,20 @@ Intent = Literal[
 ]
 
 
+ClarificationSlot = Literal[
+    "PROGRAM",
+    "LOCATION",
+    "DATE",
+    "SERVICE",
+    "PLAN",
+    "PRODUCT",
+    "PERIOD",
+    "ELIGIBILITY",
+    "SUBJECT",
+    "DETAIL",
+]
+
+
 class QueryClassification(Strict):
     intent: Intent
     categories: list[Label] = Field(max_length=8)
@@ -34,6 +48,11 @@ class QueryClassification(Strict):
     risk_level: Literal["LOW", "MEDIUM", "HIGH"]
     reason_code: Label
     standalone_query: Question
+    rewrite_needed: StrictBool | None = None
+    complex_query: StrictBool = Field(default_factory=bool)
+    continuation: StrictBool | None = None
+    clarification_slot: ClarificationSlot | None = None
+    alternative_query: Question | None = None
     safe_templates: list[Literal["welcome_message", "fallback", "rejection"]] = Field(
         max_length=3
     )
@@ -65,6 +84,7 @@ class RetrievalResult(RetrievedSource):
 
 
 class EvidenceEvaluation(Strict):
+    clarification_slot: ClarificationSlot | None = None
     status: Literal[
         "SUFFICIENT", "PARTIAL", "INSUFFICIENT", "CONFLICTING", "IRRELEVANT"
     ]
@@ -113,6 +133,7 @@ class AnswerValidation(Strict):
 
 
 Reason = Literal[
+    "REQUIRE_HUMAN_REVIEW",
     "NO_KNOWLEDGE",
     "INSUFFICIENT_EVIDENCE",
     "PARTIAL_KNOWLEDGE",
@@ -163,6 +184,9 @@ class ChatMessageResponse(Strict):
 
 class Insights(Strict):
     intent: Intent | None
+    categories: list[Label] = Field(default_factory=list)
+    rewritten: bool = False
+    retrieval_attempts: int = 0
     policy_decision: str
     sources: list[RetrievedSource]
     evidence_status: str | None

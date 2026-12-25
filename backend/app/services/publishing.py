@@ -153,7 +153,7 @@ def authorize_turn(db, audience, create=False):
 
 
 def record_decision(audience, state, cfg, decision, question):
-    if state["kind"] not in ("BLOCK", "REDIRECT", "REQUIRE_HUMAN_REVIEW"):
+    if state["kind"] not in ("BLOCK", "REDIRECT"):
         return
     result = state["classification"]
     decision["reason"] = (

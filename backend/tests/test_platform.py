@@ -52,7 +52,7 @@ def published_bot(kb, monkeypatch):
     public = API + "/shared/" + ok(c.get(bot + "/publication"))["public_id"]
     stub = SimpleNamespace(failure=False, calls=[], safe=True)
 
-    def model(schema, limit):
+    def model(schema, limit, model_name):
         def invoke(messages):
             stub.calls.append(schema)
             if stub.failure:
@@ -186,6 +186,57 @@ def test_platform_analytics(kb, published_bot, monkeypatch):
     assert platform["daily_sessions"] == [1, 0, 0, 0, 0, 0, 1]
     assert platform["new_conversations"] == (2 if now().day > 6 else 1)
     assert platform["conversations"] == 2
+
+
+@pytest.mark.parametrize(
+    "action,status",
+    [("PRIVATE", "PRIVATE"), ("REJECT", "DECLINED"), ("CLARIFY", "CLARIFIED")],
+)
+def test_policy_wait(kb, published_bot, action, status):
+    bot, public, stub = published_bot
+    ok(
+        kb.c.post(
+            bot + "/policies",
+            json={
+                "name": "Manual",
+                "instruction": "Review special hours before answering",
+                "phrases": ["special hours"],
+                "enforcement_action": "REQUIRE_HUMAN_REVIEW",
+            },
+        )
+    )
+    visitor = guest()
+    path = start(visitor, public)
+    key = str(uuid4())
+    first = ok(ask(visitor, path, key=key))
+    assert first["response_type"] == "REQUIRE_HUMAN_REVIEW"
+    assert ok(ask(visitor, path, key=key))["id"] == first["id"]
+    assert stub.calls == [QueryClassification]
+    (gap,) = ok(kb.c.get(bot + "/unanswered"))
+    assert gap["status"] == "REVIEW"
+    assert not ok(kb.c.get(bot + "/rejected"))
+    endpoint = bot + "/unanswered/" + gap["id"]
+    body = {"question": gap["question"], "answer": "Which date?", "action": "SAVE"}
+    ok(kb.c.post(endpoint, json=body))
+    assert visitor.post(endpoint, json={"action": "REJECT"}).status_code == 401
+    data = {"action": action} if action == "REJECT" else body | {"action": action}
+    assert ok(kb.c.post(endpoint, json=data))["status"] == status
+    assert kb.c.post(endpoint, json=data).status_code == 409
+    assert not ok(kb.c.get(bot + "/unanswered"))
+    last = ok(visitor.get(path))[-1]
+    assert (
+        last["response_type"]
+        == {
+            "PRIVATE": "PRIVATE_REPLY",
+            "REJECT": "REVIEW_DECLINED",
+            "CLARIFY": "REVIEW_CLARIFY",
+        }[action]
+    )
+    if action == "CLARIFY":
+        # A short reply cannot bypass a restriction on the original request.
+        assert (
+            ok(ask(visitor, path, "Sunday"))["response_type"] == "REQUIRE_HUMAN_REVIEW"
+        )
 
 
 def test_resolution(kb, published_bot):

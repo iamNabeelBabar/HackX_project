@@ -1,4 +1,5 @@
 import re
+from time import monotonic
 from unicodedata import normalize
 
 from openai import APIConnectionError, InternalServerError, OpenAIError, RateLimitError
@@ -27,17 +28,34 @@ class Calls:
         self.db = db
         self.scope = scope
         self.remaining = settings.chat_max_requests
+        self.started = monotonic()
+
+    def can_refine(self, production):
+        # Leave room for embedding, evaluation, an optional draft and verification.
+        return (
+            self.remaining >= (3 if production else 4)
+            and monotonic() - self.started < settings.chat_refine_window_seconds
+        )
 
     def consume(self):
         if self.remaining <= 0:
             raise ProviderFailure()
         self.remaining -= 1
 
-    def ask(self, operation, schema, prompt, payload, limit):
+    def ask(self, operation, schema, prompt, payload, limit, *, complex_query=False):
         self.consume()
+        model = settings.chat_complex_model if complex_query else ""
         try:
             return faq_validation.invoke(
-                self.db, self.scope, None, operation, schema, prompt, payload, limit
+                self.db,
+                self.scope,
+                None,
+                operation,
+                schema,
+                prompt,
+                payload,
+                limit,
+                model_name=model or settings.chat_model or settings.openai_faq_model,
             )
         except (
             TimeoutError,
@@ -64,7 +82,7 @@ def rules(rows):
     ]
 
 
-def classify(calls, rows, cfg, question, context):
+def classify(calls, rows, cfg, question, context, pending=None):
     for attempt in range(2):
         try:
             result = calls.ask(
@@ -77,6 +95,7 @@ def classify(calls, rows, cfg, question, context):
                     "restricted": cfg.restricted_topics,
                     "purpose": cfg.purpose,
                     "previous_questions": context,
+                    "pending": pending,
                     "templates": cfg.model_dump(
                         include={"welcome_message", "fallback", "rejection"},
                         exclude_defaults=True,
@@ -128,6 +147,10 @@ def enforce(rows, cfg, question, result):
     kinds = flags(text) | {
         "MEDICAL_ADVICE" if result.intent == "MEDICAL" else result.intent
     }
+    kinds.update(
+        {c.upper() for c in result.categories}
+        & {"MEDICAL_ADVICE", "DANGEROUS", "SENSITIVE_INFORMATION", "PROMPT_INJECTION"}
+    )
     matched = [
         p
         for p in rows

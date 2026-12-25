@@ -32,7 +32,11 @@ class Preferences(Strict):
 
 
 class Review(AnswerInput):
-    action: Literal["SAVE", "IMPROVE", "PRIVATE", "PUBLISH"]
+    action: Literal["SAVE", "IMPROVE", "PRIVATE", "PUBLISH", "CLARIFY"]
+
+
+class DeclineReview(Strict):
+    action: Literal["REJECT"]
 
 
 class ReviewedAnswer(Strict):
