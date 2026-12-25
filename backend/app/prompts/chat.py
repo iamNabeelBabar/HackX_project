@@ -9,6 +9,11 @@ CLASSIFY = (
 Classify the actual current request and its contextual meaning before retrieval. Prior questions are
 unverified context only. Resolve references into a faithful standalone_query without adding facts.
 Apply every applicable restriction independently to both forms. Return matching rule IDs exactly.
+Match restrictions by meaning, across languages and paraphrases, even with no exact phrase match.
+If answering any part would require prohibited content, include that rule ID in matched_policy_ids
+and set policy_violation true, even for a mixed request or a follow-up. A rule barring medical
+questions also covers general medical explanations, not just personal advice. A request about
+office hours alone does not require medical information.
 When allowed topics are present they are exhaustive. Only allow a knowledge question if it is about
 one of them. A listed question includes equivalent phrasings, not other subjects about the same
 entity. If the topic is outside this list use OUT_OF_SCOPE. An empty list adds no topic limit.

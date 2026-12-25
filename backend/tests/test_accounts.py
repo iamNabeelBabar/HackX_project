@@ -71,11 +71,14 @@ def signup(c, email):
 
 def test_approval():
     admin, org, other = client(), client(), client()
+    analytics = "/api/v1/dashboard?workspace=platform"
+    assert admin.get(analytics).status_code == 401
     assert admin.get("/admin/overview").status_code == 401
     assert signup(admin, "owner@example.com")["admin"]
     assert not signup(org, "staff@example.com")["admin"]
     signup(other, "other@example.com")
     assert org.get("/admin/overview").status_code == 403
+    assert org.get(analytics).status_code == 403
     assert other.post("/individual").status_code == 200
     fields = {
         "organization_name": "Museum",
@@ -115,6 +118,11 @@ def test_approval():
     assert org.post("/organization?revision=1", json=fields).status_code == 200
     assert admin.post(path, json=action).status_code == 409
     assert admin.post(path, json={**action, "revision": 2}).status_code == 200
+    summary = admin.get(analytics).json()
+    assert summary["user_growth"] == [0] * 13 + [3]
+    assert summary["daily_sessions"] == [0] * 7
+    assert summary["new_users"] == 3
+    assert summary["new_organizations"] == summary["new_individuals"] == 1
     assert org.get("/organization/dashboard").json()["status"] == "approved"
     assert other.get("/organization/dashboard").status_code == 403
     assert admin.get("/admin/users/1/logins").json()[0]["method"] == "signup"

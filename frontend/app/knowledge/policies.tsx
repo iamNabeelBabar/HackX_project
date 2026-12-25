@@ -35,20 +35,33 @@ export default function Policies({
     open ? path + "?offset=" + offset : null,
   );
   const [failure, fail] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [edit, select] = useState<Rule>();
   const [created, resetForm] = useState(0);
+  const phrases = (
+    <label>
+      Exact phrases · comma separated
+      <input name="phrases" defaultValue={edit?.phrases.join(", ")} />
+    </label>
+  );
   async function save(payload?: unknown, row?: Rule) {
     if (!payload && !confirm("Remove this policy?")) return;
     setBusy(true);
     fail("");
+    setNotice("");
     try {
       await api(
         row ? "api/v1/policies/" + row.id : path,
         payload,
         !payload ? "DELETE" : row ? "PATCH" : "POST",
       );
-      if (!row) resetForm((n) => n + 1);
+      if (!row) {
+        resetForm((n) => n + 1);
+        page(0);
+      }
+      if (platform)
+        setNotice(payload ? "Restriction saved." : "Restriction removed.");
       select(undefined);
       refresh();
     } catch (e) {
@@ -70,6 +83,7 @@ export default function Policies({
           <ChevronDown size={15} />
         </summary>
         <div className={s.stack}>
+          {notice && <p role="status">{notice}</p>}
           {(failure || error) && (
             <div role="alert">
               {failure || error} <button onClick={refresh}>Reload</button>
@@ -93,7 +107,13 @@ export default function Policies({
               </small>
               <p>{r.instruction}</p>
               <div className={s.row}>
-                <button disabled={busy} onClick={() => select(r)}>
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    setNotice("");
+                    select(r);
+                  }}
+                >
                   Edit
                 </button>
                 <button
@@ -142,20 +162,11 @@ export default function Policies({
             }}
           >
             <b>{edit ? "Edit restriction" : "Add restriction"}</b>
-            {!edit && platform && (
-              <>
-                <label>
-                  Organization ID · optional
-                  <input name="organization_id" type="number" min={1} />
-                </label>
-                <label>
-                  Chatbot ID · optional
-                  <input name="chatbot_id" />
-                </label>
-                <small>
-                  Leaving both blank applies this rule to all chatbots.
-                </small>
-              </>
+            {platform && !edit && (
+              <p>
+                Applies to all chatbots by default. Choose Block to reject
+                matching questions.
+              </p>
             )}
             {!edit && bots && (
               <label>
@@ -174,6 +185,7 @@ export default function Policies({
               Name
               <input
                 name="name"
+                placeholder={platform ? "e.g. Medical questions" : undefined}
                 defaultValue={edit?.name}
                 maxLength={120}
                 required
@@ -185,47 +197,80 @@ export default function Policies({
                 required
                 maxLength={600}
                 name="instruction"
+                rows={platform ? 4 : undefined}
+                placeholder={
+                  platform
+                    ? "Do not answer medical questions, including requests for diagnoses, treatments or medication advice."
+                    : undefined
+                }
                 defaultValue={edit?.instruction}
               />
             </label>
-            <label>
-              Exact phrases · comma separated
-              <input name="phrases" defaultValue={edit?.phrases.join(", ")} />
-            </label>
-            <label>
-              Category
-              <select name="policy_type" defaultValue={edit?.policy_type}>
-                {[
-                  "CUSTOM",
-                  "MEDICAL_ADVICE",
-                  "DANGEROUS",
-                  "SENSITIVE_INFORMATION",
-                  "PROMPT_INJECTION",
-                ].map((k) => (
-                  <option key={k} value={k}>
-                    {k.replaceAll("_", " ")}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Action
-              <select
-                name="enforcement_action"
-                defaultValue={edit?.enforcement_action}
-              >
-                {["BLOCK", "CLARIFY", "REDIRECT", "REQUIRE_HUMAN_REVIEW"].map(
-                  (k) => (
+            {!platform && phrases}
+            <div className={platform ? "grid gap-4 sm:grid-cols-2" : s.stack}>
+              <label>
+                Category
+                <select name="policy_type" defaultValue={edit?.policy_type}>
+                  {[
+                    "CUSTOM",
+                    "MEDICAL_ADVICE",
+                    "DANGEROUS",
+                    "SENSITIVE_INFORMATION",
+                    "PROMPT_INJECTION",
+                  ].map((k) => (
                     <option key={k} value={k}>
                       {k.replaceAll("_", " ")}
                     </option>
-                  ),
+                  ))}
+                </select>
+              </label>
+              <label>
+                Action
+                <select
+                  name="enforcement_action"
+                  defaultValue={edit?.enforcement_action}
+                >
+                  {["BLOCK", "CLARIFY", "REDIRECT", "REQUIRE_HUMAN_REVIEW"].map(
+                    (k) => (
+                      <option key={k} value={k}>
+                        {k.replaceAll("_", " ")}
+                      </option>
+                    ),
+                  )}
+                </select>
+              </label>
+            </div>
+            {platform && (
+              <details open={!!edit?.phrases.length} className={s.stack}>
+                <summary>
+                  {!edit ? "Scope and exact phrases" : "Exact phrases"}
+                  <ChevronDown size={15} />
+                </summary>
+                {!edit && (
+                  <>
+                    <label>
+                      Organization ID · optional
+                      <input name="organization_id" type="number" min={1} />
+                    </label>
+                    <label>
+                      Chatbot ID · optional
+                      <input name="chatbot_id" />
+                    </label>
+                    <small>
+                      Leaving both blank applies this rule to all chatbots.
+                    </small>
+                  </>
                 )}
-              </select>
-            </label>
+                {phrases}
+              </details>
+            )}
             <div className={s.row}>
               <button className={kit.primary} disabled={busy}>
-                {edit ? "Save changes" : "Add policy"}
+                {edit
+                  ? "Save changes"
+                  : platform
+                    ? "Save instruction"
+                    : "Add policy"}
               </button>
               {edit && (
                 <button type="button" onClick={() => select(undefined)}>

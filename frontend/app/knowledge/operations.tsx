@@ -9,7 +9,7 @@ import Instructions from "./instructions";
 import Playground from "./playground";
 
 type Workspace = "organization" | "individual";
-type Summary = {
+export type Summary = {
   chatbots: number;
   active: number;
   conversations: number;
@@ -53,6 +53,10 @@ export function Metrics({ workspace }: { workspace: Workspace | "platform" }) {
       </div>
     );
   if (!data) return <p>Loading workspace totals…</p>;
+  return <MetricTotals data={data} />;
+}
+
+export function MetricTotals({ data }: { data: Summary }) {
   const values = {
     "Total chatbots": data.chatbots,
     "Active chatbots": data.active,

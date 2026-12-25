@@ -1,10 +1,14 @@
 "use client";
 
 import { Inter } from "next/font/google";
-import { Metrics, Operations } from "../../knowledge/operations";
+import { Operations } from "../../knowledge/operations";
+import { Analytics } from "../../super-admin/charts";
+import "../../super-admin/dashboard.css";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
+  Zap,
+  ChevronDown,
   Bot,
   Building2,
   ChartNoAxesColumnIncreasing,
@@ -70,7 +74,9 @@ function Workspace({ org }: { org: Registration }) {
     () => sections[0],
   );
   const drawer = useRef<HTMLDialogElement>(null);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const overview = view === "overview";
+  const [expanded, setSidebarOpen] = useState<boolean>();
+  const sidebarOpen = expanded ?? !overview;
   const openButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   function toggleSidebar() {
@@ -121,12 +127,14 @@ function Workspace({ org }: { org: Registration }) {
               .map(([name, Symbol, id]) => (
                 <a
                   key={id}
+                  title={name}
+                  aria-label={name}
                   href={"#" + id}
                   aria-current={id === view ? "page" : undefined}
                   onClick={() => drawer.current?.close()}
                 >
                   <Symbol size={18} />
-                  {name}
+                  <span>{name}</span>
                 </a>
               ))}
           </section>
@@ -153,11 +161,23 @@ function Workspace({ org }: { org: Registration }) {
     <div
       className={styles.workspace + " " + inter.className}
       data-sidebar-open={sidebarOpen}
+      data-overview={overview}
     >
       <aside
         id="workspace-sidebar"
-        className={sidebarOpen ? "hidden lg:block" : "hidden"}
+        className={sidebarOpen || overview ? "hidden lg:block" : "hidden"}
       >
+        {overview && !sidebarOpen && (
+          <button
+            ref={openButton}
+            className={styles.expand}
+            aria-label="Open sidebar"
+            title="Open sidebar"
+            onClick={toggleSidebar}
+          >
+            <PanelLeftOpen size={22} />
+          </button>
+        )}
         {sidebar(false)}
       </aside>
       <dialog
@@ -169,7 +189,7 @@ function Workspace({ org }: { org: Registration }) {
       </dialog>
       <div className={styles.content}>
         <header className={styles.top}>
-          {!sidebarOpen && (
+          {!sidebarOpen && !overview && (
             <button
               ref={openButton}
               className="hidden size-8 shrink-0 items-center justify-center rounded-lg hover:bg-orange-50 lg:flex"
@@ -202,24 +222,44 @@ function Workspace({ org }: { org: Registration }) {
         </header>
         <main className={styles.main}>
           {view === "overview" ? (
-            <>
-              <div className={styles.welcome}>
-                <h1>Welcome, {user.name.trim().split(/\s+/)[0]}</h1>
-                <p>Activity across your organization’s chatbots</p>
+            <div
+              className={
+                "admin organization-analytics space-y-6 " +
+                (sidebarOpen ? "" : "compact")
+              }
+            >
+              <div className={styles.intro}>
+                <div>
+                  <h1>Welcome back, Admin</h1>
+                  <p className="muted mt-1">
+                    ShadowByte AI · {org.organization_name}
+                  </p>
+                </div>
+                <details
+                  className={styles.quick}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") e.currentTarget.open = false;
+                  }}
+                  onBlur={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget))
+                      e.currentTarget.open = false;
+                  }}
+                >
+                  <summary>
+                    <Zap size={19} />
+                    Quick Actions
+                    <ChevronDown size={17} />
+                  </summary>
+                  <div>
+                    <a href="#knowledge">Create chatbot or add knowledge</a>
+                    <a href="#chatbots">Manage &amp; publish</a>
+                    <a href="#questions">Review questions</a>
+                    <a href="#access">Review access requests</a>
+                  </div>
+                </details>
               </div>
-              <Metrics workspace="organization" />
-              <div className="flex flex-wrap items-center gap-4">
-                <a className={styles.primary} href="#knowledge">
-                  Create chatbot or add knowledge
-                </a>
-                <a className="font-semibold text-orange-800" href="#chatbots">
-                  Manage & publish
-                </a>
-                <a className="font-semibold text-orange-800" href="#questions">
-                  Review questions
-                </a>
-              </div>
-            </>
+              <Analytics workspace="organization" />
+            </div>
           ) : view === "permissions" ? (
             <ChatPermissions />
           ) : view === "access" ? (

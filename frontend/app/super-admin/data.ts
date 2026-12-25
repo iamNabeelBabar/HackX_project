@@ -5,8 +5,8 @@ export const navigation = [
   { label: "User Management", icon: Users, target: "users" },
   { label: "Organizations", icon: Building2, target: "approvals" },
   { label: "AI Usage", icon: Wallet, target: "usage" },
-  { label: "Chat policies", icon: ShieldCheck, target: "policies" },
+  { label: "Chatbot Instructions", icon: ShieldCheck, target: "policies" },
 ] as const;
 export const actions = [
-  ["Manage Users", 1], ["Review Organizations", 2], ["View AI Usage", 3], ["Manage policies", 4],
+  ["Manage Users", 1], ["Review Organizations", 2], ["View AI Usage", 3], ["Chatbot Instructions", 4],
 ] as const;

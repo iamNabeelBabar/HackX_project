@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
@@ -74,6 +74,26 @@ class Dashboard(Strict):
     knowledge: int
     tokens: int
     cost: Decimal | None
+
+
+class WorkspaceDashboard(Dashboard):
+    today: date
+    daily_sessions: list[int]
+    new_chatbots: int
+    new_conversations: int
+    new_knowledge: int
+
+
+class OrganizationDashboard(WorkspaceDashboard):
+    conversation_growth: list[int]
+    pending_access: int
+
+
+class PlatformDashboard(WorkspaceDashboard):
+    user_growth: list[int]
+    new_users: int
+    new_individuals: int
+    new_organizations: int
 
 
 RequestStatus = Literal["PENDING", "APPROVED", "DECLINED", "REVOKED"]

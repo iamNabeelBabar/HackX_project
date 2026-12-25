@@ -162,6 +162,32 @@ def test_visitor_isolation(kb, published_bot):
     assert kb.c.get(public).status_code == 200
 
 
+def test_platform_analytics(kb, published_bot, monkeypatch):
+    from datetime import timedelta
+
+    from app.models import User, now
+    from app.models.chat import Conversation
+
+    _, public, _ = published_bot
+    admin = guest()
+    admin.cookies.set("sb_session", "2")
+    monkeypatch.setattr(settings, "super_admin_email", "test2@example.org")
+    start(guest(), public)
+    start(guest(), public)
+    with kb.make.begin() as db:
+        db.get(User, 1).created = now() - timedelta(days=35)
+        db.get(User, 2).created = now() - timedelta(days=2)
+        session = db.scalar(select(Conversation))
+        session.created_at = now() - timedelta(days=6)
+        db.add(Conversation(chatbot_id=session.chatbot_id, is_test=True, title="Test"))
+    assert "user_growth" not in ok(kb.c.get(API + "/dashboard"))
+    platform = ok(admin.get(API + "/dashboard?workspace=platform"))
+    assert platform["user_growth"] == [1] * 11 + [2, 2, 4]
+    assert platform["daily_sessions"] == [1, 0, 0, 0, 0, 0, 1]
+    assert platform["new_conversations"] == (2 if now().day > 6 else 1)
+    assert platform["conversations"] == 2
+
+
 def test_resolution(kb, published_bot):
     bot, public, stub = published_bot
     first, second = guest(), guest()
@@ -349,6 +375,14 @@ def test_restricted_organization_publication(kb, org_chat):
         )
     )
     path = start(manager, public)
+    own = ok(owner.get(API + "/dashboard?workspace=organization"))
+    unrelated = ok(other.get(API + "/dashboard?workspace=organization"))
+    assert "user_growth" not in own and "new_users" not in own
+    assert own["conversation_growth"] == [0] * 13 + [1]
+    assert own["daily_sessions"] == [0] * 6 + [1]
+    assert unrelated["conversation_growth"] == [0] * 14
+    assert unrelated["daily_sessions"] == [0] * 7
+    assert unrelated["pending_access"] == 0
     assert manager.get(path).status_code == 200
     assert owner.get(path).status_code == 403
     ok(owner.put(bot + "/assignment", json={"user_id": None}))

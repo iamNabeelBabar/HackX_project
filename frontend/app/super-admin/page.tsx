@@ -12,7 +12,7 @@ import { Requests, RequestDrawer } from "./requests";
 import AIUsage from "../knowledge/ai-usage";
 import Policies from "../knowledge/policies";
 import { actions, navigation } from "./data";
-import { Metrics } from "../knowledge/operations";
+import { Analytics } from "./charts";
 import "./dashboard.css";
 
 function Modal({ title, close, children }: {title:string; close:()=>void; children:ReactNode}) {
@@ -42,7 +42,7 @@ export default function SuperAdmin() {
   const [detail, setDetail] = useState("");
   useEffect(()=>{
     function restore(){
-      const index=navigation.findIndex(item=>encodeURIComponent(item.label)===location.hash.slice(1));
+      const index=location.hash==="#Chat%20policies"?4:navigation.findIndex(item=>encodeURIComponent(item.label)===location.hash.slice(1));
       setActive(Math.max(0,index));setMenu("");setDetail("");setMobile(false);
     }
     const timer=setTimeout(restore,0);
@@ -149,7 +149,7 @@ export default function SuperAdmin() {
     <button title="Logout" aria-label="Logout" onClick={logout} className="mt-auto"><LogOut/><span>Logout</span></button>
   </nav>;
 
-  return <div className={"admin font-sans " + (dark?"night ":"") + (collapsed?"compact ":"") + (mobile?"drawer":"")}>
+  return <div className={"admin font-sans " + (dark?"night ":"") + (collapsed?"compact ":"") + (mobile?"drawer":"")} data-view={view}>
     <aside className="desktop">{nav}</aside>
     {mobile && <div className="mobile-nav fixed inset-0 z-40 bg-black/50" onClick={()=>setMobile(false)}>
       <aside onClick={e=>e.stopPropagation()}>{nav}</aside>
@@ -190,16 +190,21 @@ export default function SuperAdmin() {
             <span className="grid size-9 place-items-center rounded-full bg-orange-100 text-sm font-bold text-orange-900">SA</span><ChevronDown size={15} className="hidden sm:block"/>
           </button>
           {menu==="profile" && <div className="popup"><b>Super Admin</b>
-            <button onClick={()=>navigate(4)}><Settings/>Chat policies</button><button onClick={logout}><LogOut/>Logout</button></div>}
+            <button onClick={()=>navigate(4)}><Settings/>Chatbot Instructions</button><button onClick={logout}><LogOut/>Logout</button></div>}
         </div>
       </header>
 
       <main id="overview" className="mx-auto max-w-[1600px] space-y-6 p-4 sm:p-6 2xl:p-8">
         {view==="usage"&&<AIUsage workspace="platform"/>}
-        {view==="policies"&&<Policies path="api/v1/admin/policies" label="Platform policies" platform/>}
+        {view==="policies"&&<section className="instructions mx-auto max-w-3xl space-y-5">
+          <div><h1>Chatbot Instructions</h1>
+            <p className="muted mt-2">Every chatbot checks each question and follow-up against your enabled restrictions before looking up an answer.</p>
+          </div>
+          <Policies path="api/v1/admin/policies" label="Platform restrictions" platform/>
+        </section>}
         {view!=="users" && view!=="usage" && view!=="policies" && <div className="flex flex-wrap items-center justify-between gap-4">
           <div><h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">{overview?"Welcome back, Super Admin":navigation[active].label}</h1>
-            {view==="approvals"?<p className="muted mt-1 text-sm">Review registration requests and manage organization access.</p>:<p className="muted mt-1 text-sm">Platform activity across all workspaces</p>}
+            {view==="approvals"?<p className="muted mt-1 text-sm">Review registration requests and manage organization access.</p>:<p className="muted mt-1 text-sm">ShadowByte AI · Version 1</p>}
           </div>
           <div className="relative" data-popup="">
             <button className="primary" aria-expanded={menu==="actions"} onClick={()=>toggle("actions")}><Zap size={17}/>Quick Actions<ChevronDown size={16}/></button>
@@ -209,9 +214,7 @@ export default function SuperAdmin() {
             })}</div>}
           </div>
         </div>}
-        {overview && <><section className="panel flex flex-wrap items-center gap-5">
-        <b>{data.total.toLocaleString()} accounts</b><span>{data.individuals.toLocaleString()} individuals</span><span>{data.counts.approved??0} approved organizations</span><button className="link" onClick={()=>navigate(2)}>Review requests ({pending})</button>
-        </section><Metrics workspace="platform"/></>}
+        {overview && <Analytics accounts={data} review={navigate}/>}
         {view==="approvals" && <Requests items={queue.map(row=>row.fields)} counts={data.counts} status={status}
           filter={key=>{setStatus(key);setPage(1);}} search={orgSearch} onSearch={setOrgSearch} open={open} loading={!current}>
           {current && <Pages page={page} size={current.size} total={current.matched??current.counts[status]??0} change={setPage}/>}

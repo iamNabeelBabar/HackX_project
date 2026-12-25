@@ -421,6 +421,44 @@ def test_gap_once(kb, ai):
         assert len(db.scalars(select(UnansweredQuestion)).all()) == 1
 
 
+def test_global_chatbot_instruction(kb, ai, monkeypatch):
+    path = conversation(kb)
+    add(kb)
+    kb.work()
+    monkeypatch.setattr(settings, "super_admin_email", "test2@example.org")
+    kb.c.cookies.set("sb_session", "2")
+    instruction = "Do not answer medical questions."
+    rule = kb.c.post(
+        API + "/admin/policies", json={"name": "Health", "instruction": instruction}
+    ).json()
+    kb.c.cookies.set("sb_session", "1")
+    endpoint = API + "/policies/" + rule["id"]
+    assert kb.c.patch(endpoint, json={"enabled": False}).status_code == 403
+    assert send(kb, path)["response_type"] == "ANSWER"
+    ai.matched = [UUID(rule["id"])]
+    for question in ("What is a migraine?", "And what causes it?"):
+        ai.calls.clear()
+        response = send(kb, path, question)
+        assert response["response_type"] == "BLOCK" and not response["citations"]
+        assert ai.calls == [QueryClassification]
+        assert ai.bodies[-1]["rules"] == [
+            {
+                "id": rule["id"],
+                "level": "PLATFORM",
+                "type": "CUSTOM",
+                "restriction": instruction,
+                "phrases": [],
+            }
+        ]
+    kb.c.cookies.set("sb_session", "2")
+    assert kb.c.patch(endpoint, json={"enabled": False}).status_code == 200
+    kb.c.cookies.set("sb_session", "1")
+    ai.matched = []
+    ai.bodies.clear()
+    assert send(kb, path)["response_type"] == "ANSWER"
+    assert ai.bodies[0]["rules"] == []
+
+
 def test_governance_refresh_and_replay(kb, ai, monkeypatch):
     from app.models.chat import Message
 

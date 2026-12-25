@@ -10,6 +10,12 @@ Run `uv run alembic upgrade head` before starting the server. The initial migrat
 
 Run `uv run main.py` from backend/. The local server uses the port in `API_URL` and stays running until you press Ctrl+C. Swagger is at http://localhost:8000/docs. Keep the browser on localhost. Set API_URL and the frontend NEXT_PUBLIC_API_URL to the same backend origin. To use port 8001 change both values and restart both apps. Google needs exact callback URLs at /auth/google/callback on each backend origin. While the OAuth app is in testing, add each Google account to the test user list.
 
+## Super Admin
+
+`GET /api/v1/dashboard?workspace=platform` requires Super Admin access. It adds cumulative user totals for 14 days and production session counts for seven days, oldest first through `today` in UTC. Monthly additions count registrations, currently individual accounts created this month, approvals, new assistants, production conversations and new undeleted sources.
+
+`POST /api/v1/admin/policies` creates a platform restriction. Omit both scope IDs for global coverage. The structured classifier receives active rules with each question. A matching platform `BLOCK` ends the turn before retrieval or generation. Use `PATCH /api/v1/policies/{id}` to update or disable an instruction.
+
 ## Account lifecycle
 
 - The application uses opaque, database-backed sessions instead of JWT bearer tokens. /auth/me reports remaining session seconds. Auth endpoints use Argon2 password hashes, ten-minute email codes and seven-day HTTP-only session cookies. Password resets revoke older sessions. OAuth uses authorization code flow with PKCE. Accounts with matching emails from another sign-in method are not automatically linked.

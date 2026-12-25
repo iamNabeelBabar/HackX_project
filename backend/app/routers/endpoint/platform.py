@@ -21,7 +21,9 @@ from app.schemas.platform import (
     AccessState,
     Dashboard,
     Gap,
+    OrganizationDashboard,
     PermissionBot,
+    PlatformDashboard,
     Preferences,
     Publication,
     Rejection,
@@ -205,7 +207,7 @@ def summary(
     db: DB,
     user: Current,
     workspace: Literal["individual", "organization", "platform"] = "individual",
-) -> Dashboard:
+) -> PlatformDashboard | OrganizationDashboard | Dashboard:
     return dashboard(db, user, workspace)
 
 

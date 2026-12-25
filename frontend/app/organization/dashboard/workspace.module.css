@@ -44,6 +44,37 @@
 .profile summary :is(span:nth-child(2),svg) {display:none}
 .main {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);padding:var(--gap) 4px 0}
 .welcome {padding:3px 4px 0}
+.workspace[data-overview=true] {--orange:#047857;background:white}
+.workspace[data-overview=true] .content {max-width:1600px;align-self:start;margin-block:0}
+.workspace[data-overview=true] .top {min-height:64px}
+.workspace[data-overview=true] .profile summary span:first-child {background:#d8f6e7}
+.workspace[data-overview=true] :is(.sidebar,aside) {background:#111625;color:white;border:none}
+.workspace[data-overview=true] .sidebar :is(button,nav a,nav a svg) {color:white}
+.workspace[data-overview=true] .sidebar :is(button,nav a):hover,.expand:hover {background:#24344a}
+.workspace[data-overview=true] .sidebar nav a[aria-current] {background:#00855d}
+.workspace[data-overview=true] .sidebar :is(section,.owner) {border-color:#334155}
+.workspace[data-overview=true] .sidebar :is(h2,.owner p) {color:#cbd5e1}
+.workspace[data-overview=true] .owner>span {background:#dcfce7;color:#065f46}
+.intro {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px}
+.intro h1 {font-size:clamp(25px,2.6vw,42px)}
+.intro p {font-size:clamp(14px,1.1vw,17px);overflow-wrap:anywhere}
+.quick {position:relative;z-index:4}
+.quick summary {display:flex;align-items:center;gap:10px;padding:12px 18px;background:#047857;color:white;border-radius:10px;font-weight:600;font-size:16px}
+.quick summary:hover {background:#065f46}
+.quick>div {position:absolute;right:0;top:calc(100% + 6px);width:min(275px,90vw);background:white;border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 12px 32px #10182921}
+.quick a {display:block;border-radius:7px;padding:10px}
+.quick a:hover {background:#ecfdf5}
+@media(max-width:639px){.quick>div {left:0;right:auto}}
+@media(min-width:1024px){
+  .workspace[data-overview=true][data-sidebar-open=false] {grid-template-columns:clamp(68px,5.3vw,84px) minmax(0,1fr)}
+  .workspace[data-overview=true][data-sidebar-open=false] aside {position:sticky;top:0;height:100dvh;overflow:auto}
+  .expand {display:grid;place-items:center;width:100%;height:64px}
+  .expand+.sidebar {position:static;height:auto;padding:6px 10px}
+  .expand+.sidebar>div,.expand+.sidebar .owner,.expand+.sidebar nav :is(h2,span) {display:none}
+  .expand+.sidebar nav section {padding:0;border:0}
+  .expand+.sidebar nav a {justify-content:center;border-radius:12px;min-height:clamp(44px,3.45vw,54px);margin-bottom:10px}
+  .expand+.sidebar nav a svg {width:23px;height:23px}
+}
 .welcome p {font-size:14px;line-height:1.4;color:#536078;margin-top:4px}
 .panel,.tip {border:1px solid var(--line);border-radius:12px;background:white;box-shadow:0 2px 5px #12152504}
 .guide {display:grid;align-items:center;grid-template-columns:minmax(0,1fr);background:radial-gradient(ellipse 55% 95% at 84% 55%,#ffe0c9,transparent),white;overflow:hidden}
