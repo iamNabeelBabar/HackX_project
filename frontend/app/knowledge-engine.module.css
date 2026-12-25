@@ -1,70 +1,401 @@
-.engine {
+﻿.home {
+  --orange: #ee4809;
+  --ink: #0b1731;
+  --muted: #41516b;
+  --line: #dcdedc;
+  --paper: #fffcf8;
+  background: var(--paper);
+  color: var(--ink);
+  min-height: 100svh;
+  font-family: var(--font-geist-sans), sans-serif;
+  letter-spacing: -0.015em;
+}
+.home ::selection {
+  background: #ffdbbf;
+  color: var(--ink);
+}
+.home :focus-visible {
+  outline: 3px solid #155bb5;
+  outline-offset: 4px;
+}
+.home button {
+  cursor: pointer;
+}
+.home header {
+  border-bottom: 1px solid var(--line);
+}
+.bar,
+.hero,
+.features > div {
+  width: min(89%, 1320px);
+  margin-inline: auto;
+}
+.bar,
+.bar nav,
+.account,
+.account a,
+.brand,
+.actions,
+.actions button,
+.primary,
+.features article,
+.example button {
+  display: flex;
+  align-items: center;
+}
+.bar {
+  min-height: clamp(72px, 5.6vw, 86px);
+  justify-content: space-between;
+  font-weight: 520;
+  font-size: clamp(15px, 1.16vw, 17px);
+  white-space: nowrap;
+}
+.brand {
+  font-size: clamp(22px, 1.95vw, 30px);
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  gap: 10px;
+}
+.brand img {
+  border-radius: 50%;
+  width: 1.42em;
+  height: 1.42em;
+}
+.bar nav {
+  gap: clamp(24px, 3vw, 52px);
+}
+.bar :is(a, button) {
+  min-height: 44px;
+  align-content: center;
+}
+.account {
+  gap: clamp(16px, 2vw, 34px);
+  font-weight: 650;
+}
+.account a:last-child {
+  border: 1.5px solid;
+  border-radius: 10px;
+  gap: 0.55em;
+  padding: 0 1.1em;
+}
+.account svg {
+  width: 1.2em;
+  stroke-width: 2.25;
+}
+.bar :is(a, button):hover,
+.actions button:hover {
+  color: #bc3600;
+}
+.hero {
+  display: grid;
+  grid-template-columns: 45% 51%;
+  gap: 4%;
+  align-items: center;
+  padding-block: clamp(24px, 3.4svh, 60px);
+  min-height: min(
+    790px,
+    calc(100svh - clamp(72px, 5.6vw, 86px) - clamp(116px, 16svh, 180px) - 2px)
+  );
+}
+.hero h1 {
+  font-weight: 720;
+  font-size: clamp(40px, 4.85vw, 72px);
+  letter-spacing: -0.04em;
+  line-height: 1.045;
+}
+.hero h1 span {
+  display: block;
+  font-size: 1.02em;
+  letter-spacing: -0.04em;
+  margin-bottom: 0.13em;
+}
+.hero em {
   position: relative;
-  width: min(100%, 540px);
-  justify-self: center;
+  font-style: normal;
 }
-
-.engine svg {
+.hero em::after {
+  content: "";
   position: absolute;
-  inset: 0;
+  left: 0;
+  right: 4%;
+  bottom: -0.13em;
+  height: 0.21em;
+  border-top: 0.06em solid var(--orange);
+  border-radius: 50%;
+  transform: rotate(-2deg);
+}
+.hero strong {
+  font-weight: inherit;
+  color: var(--orange);
+}
+.description {
+  font-size: clamp(17px, 1.37vw, 20px);
+  color: var(--muted);
+  line-height: 1.55;
+  max-width: 41ch;
+  margin-block: clamp(20px, 1.8vw, 28px) clamp(28px, 2.6vw, 40px);
+  text-wrap: pretty;
+}
+.actions {
+  gap: clamp(16px, 2vw, 34px);
+  font-size: clamp(15px, 1.22vw, 18px);
+  font-weight: 640;
+  flex-wrap: wrap;
+}
+.home .primary {
+  background: #d33c00;
+  color: white;
+  border-radius: 11px;
+  min-height: 48px;
+  padding: 0.9em 1.36em;
+  justify-content: center;
+  gap: 0.7em;
+  box-shadow: 0 3px 6px #8d2d0614;
+}
+.home .primary:hover {
+  background: #b73300;
+}
+.actions svg {
+  width: 1.3em;
+  height: 1.3em;
+}
+.actions button {
+  gap: 0.55em;
+  min-height: 46px;
+}
+.example {
+  position: relative;
+}
+.example img {
   width: 100%;
-  height: 100%;
-  pointer-events: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  height: auto;
+  border-radius: 20px;
 }
-
-.trails, .dove, .tick {
-  opacity: 0;
+.example button {
+  position: absolute;
+  bottom: 1%;
+  left: 5%;
+  gap: 7px;
+  color: #813314;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 44px;
 }
-
+.example button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.example button svg {
+  width: 17px;
+}
 @media (prefers-reduced-motion: no-preference) {
-  .engine {
-    animation: arrive 650ms ease-out backwards;
+  .hero em::after {
+    animation: underline 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
-
-  .trails, .dove, .tick {
-    opacity: 1;
-    stroke: #fffea7;
-    filter: drop-shadow(0 0 9px #ff9500);
-  }
-
-  .trails path {
-    stroke-width: 13;
-    stroke-dasharray: 4 112;
-    animation: transmit 2.4s ease-in-out 2 both;
-  }
-
-  .trails path:nth-child(2) { animation-delay: 80ms; }
-  .trails path:last-child { animation-delay: 160ms; }
-
-  .dove, .tick {
-    stroke-width: 7;
-    stroke-dasharray: 100;
-    animation: trace 2.4s ease-in-out 2 both;
-  }
-
-  .tick {
-    stroke: white;
-    stroke-width: 12;
-    filter: drop-shadow(0 0 12px #00ffed);
-    animation-delay: 480ms;
+  @keyframes underline {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
   }
 }
-
-@keyframes arrive {
-  from { opacity: 0; transform: translateY(10px); }
+.features {
+  border-top: 1px solid var(--line);
 }
-
-@keyframes transmit {
-  0%, 7% { stroke-dashoffset: 5; opacity: 0; }
-  15%, 38% { opacity: 1; }
-  48%, 100% { stroke-dashoffset: -102; opacity: 0; }
+.features:target {
+  background: #fff1e5;
 }
+.features:focus-visible {
+  outline-offset: -4px;
+}
+.features > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
+  min-height: clamp(116px, 16svh, 180px);
+  padding-block: 24px;
+}
+.features article {
+  gap: clamp(14px, 1.5vw, 22px);
+  font-size: clamp(14px, 1.18vw, 17px);
+  padding-block: 6px;
+}
+.features article + article {
+  border-left: 1px solid #d4d7db;
+  padding-left: clamp(18px, 3vw, 52px);
+}
+.features svg {
+  width: 2.65em;
+  height: 2.65em;
+  flex: none;
+  color: var(--orange);
+}
+.features h2 {
+  font-size: 1.32em;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.features p {
+  margin-top: 0.16em;
+  color: var(--muted);
+}
+.info {
+  margin: auto;
+  width: min(92%, 470px);
+  padding: clamp(22px, 4vw, 36px);
+  border-radius: 16px;
+  color: var(--ink);
+  background: var(--paper);
+}
+.info::backdrop {
+  background: #10193080;
+}
+.info h2 {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.info ol,
+.info p {
+  margin-block: 1.3em 1.6em;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.info ol {
+  list-style: decimal;
+  padding-left: 1.3em;
+}
+.info li + li {
+  margin-top: 1em;
+}
+.info li::marker {
+  font-weight: 700;
+  color: #bc3600;
+}
+.info b {
+  color: var(--ink);
+}
+.info .primary {
+  min-height: 44px;
+  padding: 0.65em 1.4em;
+}
+@media (min-width: 901px) and (max-width: 1140px) {
+  .bar,
+  .hero,
+  .features > div {
+    width: 93%;
+  }
+  .actions {
+    gap: 14px;
+    font-size: 14px;
+  }
+  .actions .primary {
+    padding-inline: 1em;
+  }
+  .features article {
+    padding-right: 14px;
+  }
+}
+@media (max-width: 900px) {
+  .bar,
+  .hero,
+  .features > div {
+    width: min(91%, 620px);
+  }
+  .bar {
+    flex-wrap: wrap;
+    min-height: auto;
+    padding-top: 10px;
+    row-gap: 7px;
+  }
+  .bar nav {
+    order: 3;
+    width: 100%;
+    justify-content: space-evenly;
+    border-top: 1px solid var(--line);
+    gap: 0;
+    font-size: 14px;
+  }
+  .hero {
+    grid-template-columns: 100%;
+    gap: 36px;
+    padding-block: clamp(36px, 8vw, 58px);
+    min-height: 0;
+  }
+  .hero h1 {
+    font-size: min(11.45vw, 72px);
+  }
+  .description {
+    font-size: clamp(16px, 3.6vw, 20px);
+    margin: 18px 0 24px;
+  }
+  .actions {
+    gap: 18px;
+  }
 
-@keyframes trace {
-  0%, 39% { stroke-dashoffset: 100; opacity: 0; }
-  46% { opacity: 1; }
-  64% { stroke-dashoffset: 0; opacity: 1; }
-  79%, 100% { stroke-dashoffset: 0; opacity: 0; }
+  .features > div {
+    grid-template-columns: 1fr;
+    padding-block: 8px;
+  }
+  .features article {
+    font-size: 16px;
+    gap: 18px;
+    padding: 20px 0;
+  }
+  .features article + article {
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+@media (max-width: 540px) {
+  .brand {
+    font-size: clamp(16px, 4.9vw, 22px);
+    gap: 6px;
+  }
+  .account {
+    gap: 12px;
+    font-size: 14px;
+  }
+  .account a:last-child {
+    padding-inline: 0.7em;
+  }
+  .account svg {
+    display: none;
+  }
+  .actions {
+    font-size: 14px;
+    gap: 14px;
+    justify-content: space-between;
+  }
+  .actions .primary {
+    padding-inline: 0.9em;
+    gap: 0.4em;
+  }
+  .example button {
+    bottom: 0;
+    left: 4%;
+    font-size: 13px;
+  }
+}
+@media (max-width: 380px) {
+  .actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    font-size: 16px;
+  }
+  .actions button {
+    justify-content: center;
+  }
+  .account {
+    font-size: 13px;
+    gap: 8px;
+  }
+  .example button {
+    position: static;
+    margin: auto;
+  }
 }
